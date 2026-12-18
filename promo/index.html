@@ -1,110 +1,82 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tag Tracker — Free bike tracking with any Android tag</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>FindLog | 持ち物の移動履歴を地図で確認</title>
 <style>
-  :root{
-    --bg:#0b0f17; --card:#141a24; --line:#273143; --text:#e6eaf1; --muted:#94a3b8;
-    --blue:#2563eb; --cyan:#22d3ee; --green:#16a34a; --amber:#d97706; --danger:#ef4444;
-    --r:16px;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
-    background:radial-gradient(1200px 600px at 50% -10%,rgba(37,99,235,.35),transparent),var(--bg);
-    -webkit-font-smoothing:antialiased}
-  .wrap{max-width:1000px;margin:0 auto;padding:28px 18px 64px}
-  header{display:flex;align-items:center;gap:12px;margin-bottom:28px}
-  .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--cyan));
-    display:grid;place-items:center;box-shadow:0 10px 30px rgba(37,99,235,.4)}
-  .logo b{color:#fff;font-size:20px}
-  .brand{font-weight:800;font-size:20px;letter-spacing:-.01em}
-  .hero{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center}
-  @media(max-width:760px){.hero{grid-template-columns:1fr}}
-  h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.02em;margin:.1em 0 .3em}
-  h1 span{background:linear-gradient(90deg,var(--cyan),#a5b4fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--muted);font-size:18px;max-width:44ch}
-  .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 20px;border-radius:12px;font-weight:700;
-    text-decoration:none;border:1px solid var(--line)}
-  .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 10px 30px rgba(37,99,235,.4)}
-  .btn.ghost{color:var(--text)}
-  .shot{border-radius:var(--r);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.5);width:100%;display:block;background:#0d1420}
-  .pill{display:inline-block;font-size:13px;font-weight:700;color:#bfdbfe;background:rgba(37,99,235,.18);
-    border:1px solid rgba(37,99,235,.4);padding:5px 12px;border-radius:999px}
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
-  @media(max-width:760px){.grid{grid-template-columns:1fr}}
-  .feat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
-  .feat .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:20px;margin-bottom:10px}
-  .feat h3{margin:.1em 0 .2em;font-size:17px}
-  .feat p{margin:0;color:var(--muted);font-size:14.5px}
-  .tiers{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:36px}
-  @media(max-width:760px){.tiers{grid-template-columns:1fr}}
-  .tier{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
-  .tier.pro{border-color:rgba(37,99,235,.5);box-shadow:0 0 0 1px rgba(37,99,235,.25) inset}
-  .tier h3{margin:0 0 4px;font-size:20px}
-  .tier .price{color:var(--muted);font-size:14px;margin-bottom:12px}
-  .tier ul{margin:0;padding-left:0;list-style:none}
-  .tier li{padding:6px 0 6px 26px;position:relative;font-size:14.5px}
-  .tier li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:800}
-  .tier li.lock::before{content:"🔒";left:0}
-  .foot{color:var(--muted);font-size:13px;margin-top:40px;text-align:center;line-height:1.7}
-  a{color:#93c5fd}
+  * { box-sizing:border-box }
+  body { margin:0; color:#152b4e; background:#f6f8fc; font:16px/1.8 system-ui,"Noto Sans JP",sans-serif }
+  main { max-width:1050px; padding:28px clamp(18px,5vw,60px); margin:auto }
+  header, nav, figcaption { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+  header { font-weight:750; font-size:22px; letter-spacing:-.03em }
+  header svg { width:38px }
+  .hero { display:grid; grid-template-columns:1.06fr 1fr; gap:clamp(24px,4vw,60px); align-items:center; margin:clamp(42px,7vw,90px) auto }
+  h1 { margin:8px 0 16px; font-size:clamp(32px,4.2vw,48px); letter-spacing:-.04em; line-height:1.38 }
+  p { margin:0; color:#506282 }
+  a { color:#2e55aa; text-underline-offset:3px }
+  small { color:#375ca8; font-size:14px; font-weight:600 }
+  nav { margin-top:26px; gap:18px; font-size:15px; font-weight:600 }
+  nav a:first-child { background:#335aa8; color:white; text-decoration:none; border-radius:12px; padding:12px 18px }
+  figure { background:white; margin:0; overflow:hidden; border:1px solid #dee6f3; box-shadow:0 10px 35px #2f55961a; border-radius:24px }
+  figure svg { display:block; width:100%; height:auto }
+  figcaption { justify-content:space-between; padding:16px 20px; font-size:14px }
+  figcaption span { color:#647695; font-size:13px }
+  .features { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; border-top:1px solid #dce3ef; padding:30px 0 44px }
+  h2 { margin:0 0 6px; font-size:18px }
+  .features p { font-size:15px }
+  footer { font-size:13px; border-top:1px solid #dce3ef; padding:20px 0 }
+  footer p + p { margin-top:12px }
+  @media(max-width:760px) { .hero,.features { grid-template-columns:1fr } .features { gap:20px } }
 </style>
 </head>
 <body>
-<div class="wrap">
+<main>
   <header>
-    <div class="logo"><b>◎</b></div>
-    <div class="brand">Tag Tracker</div>
-    <span class="pill" style="margin-left:auto">Free • Open-source</span>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect fill="#375ca8" width="40" height="40" rx="12"/><path fill="white" d="M20 7a10 10 0 0 0-10 10c0 7 10 16 10 16s10-9 10-16A10 10 0 0 0 20 7z"/><circle cx="20" cy="17" r="4" fill="#375ca8"/></svg>
+    FindLog
   </header>
-
   <section class="hero">
     <div>
-      <h1>Bike tracking with <span>any Android tag</span></h1>
-      <p class="sub">Google's Find Hub shows only the last spot. Tag Tracker saves the <b>full history</b> — the
-        whole route, day to year — plus live map, trip replay and theft alerts.</p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/Shekh-Muhsen/tag-tracker/releases">⬇ Download the app</a>
-        <a class="btn ghost" href="https://github.com/Shekh-Muhsen/tag-tracker">View source</a>
-      </div>
+      <small>Android 用・無料・オープンソース</small>
+      <h1>持ち物の移動履歴を<br>地図で振り返る</h1>
+      <p>FindLog は Google の Find Hub 対応タグの検出地点と時刻を記録します。自転車やバッグなど、自分の持ち物ごとに経路を確認できます。</p>
+      <nav>
+        <a href="https://github.com/neco222/tag-tracker.JP/releases/latest/download/FindLog.apk" download>FindLog.apk をダウンロード</a>
+        <a href="https://github.com/neco222/tag-tracker.JP">ソースコード</a>
+      </nav>
     </div>
-    <img class="shot" src="tag-tracker-promo.gif" alt="Tag Tracker demo">
+    <figure>
+      <svg viewBox="0 0 400 240" role="img" aria-label="自転車に付けたタグの検出地点を線で結んだ架空の地図">
+        <path fill="#e4ebfa" d="M0 0h400v240H0z"/>
+        <path fill="#bde8d5" d="M0 0h108L74 86 0 101zm290 184 110-26v82H263z"/>
+        <path fill="none" stroke="#a2d5fc" stroke-width="28" d="M168-20c25 56-47 124-16 282"/>
+        <g fill="none" stroke="white">
+          <path stroke-width="5" d="m0 114 154-36 127-13 120 48M0 193l154-21 141-41 105 9M35 0l43 250M95-3 36 188M194-6l39 250M227 248l135-259M100 0l15 244M374 0l-32 246"/>
+          <path stroke-width="10" d="M-6 158 236 97l174 48M66-2l78 260M209-4l94 254"/>
+        </g>
+        <path fill="none" stroke="#3463bf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="m73 183 46-6-14-47 125-32 47 10 23-45"/>
+        <g fill="white" stroke="#3463bf" stroke-width="3">
+          <circle cx="73" cy="183" r="8"/><circle cx="119" cy="177" r="5"/><circle cx="105" cy="130" r="5"/><circle cx="230" cy="98" r="5"/><circle cx="277" cy="108" r="5"/>
+        </g>
+        <circle fill="#3463bf" cx="300" cy="63" r="18" opacity=".14"/>
+        <circle fill="#3463bf" stroke="white" stroke-width="3" cx="300" cy="63" r="7"/>
+        <path fill="#345eb5" stroke="white" stroke-width="3" d="M300 61c-9-11-19-19-19-30a19 19 0 1 1 38 0c0 11-10 19-19 30z"/>
+        <circle cx="300" cy="31" fill="white" r="7"/>
+      </svg>
+      <figcaption><strong>自転車の移動履歴</strong><span>表示例・検出地点 6 件</span></figcaption>
+    </figure>
   </section>
-
-  <div class="grid">
-    <div class="feat"><div class="ic" style="background:rgba(37,99,235,.2);color:#93c5fd">🗺️</div>
-      <h3>Full location history</h3><p>Every location saved — see today, 7 days, a month, or a whole year, and replay the trip.</p></div>
-    <div class="feat"><div class="ic" style="background:rgba(34,211,238,.15);color:#67e8f9">📍</div>
-      <h3>Any Android tag</h3><p>Works with tags on the Google Find network. Your phone gets locations over the internet — the tag can be anywhere.</p></div>
-    <div class="feat"><div class="ic" style="background:rgba(239,68,68,.15);color:#fca5a5">🚨</div>
-      <h3>Theft alerts</h3><p>Park &amp; guard: get a loud alert with a map link the moment your bike moves.</p></div>
-    <div class="feat"><div class="ic" style="background:rgba(22,163,74,.15);color:#86efac">☁️</div>
-      <h3>Google Drive backup</h3><p>Your history syncs to your own Drive, so a new phone gets it all back automatically.</p></div>
-    <div class="feat"><div class="ic" style="background:rgba(217,119,6,.15);color:#fcd34d">🔒</div>
-      <h3>Private by design</h3><p>No servers of ours. Data stays on your phone and your Drive. Optional app-password lock.</p></div>
-    <div class="feat"><div class="ic" style="background:rgba(148,163,184,.15);color:#cbd5e1">🧭</div>
-      <h3>Google &amp; OpenStreetMap</h3><p>Switch between street, satellite and hybrid maps.</p></div>
-  </div>
-
-  <div class="tiers">
-    <div class="tier">
-      <h3>Free</h3><div class="price">Everyone — no account, no cost</div>
-      <ul><li>1 tag, 1 device</li><li>Last 24 hours of history</li><li>Live map, locate &amp; ring</li><li>1-day Drive backup</li></ul>
-    </div>
-    <div class="tier pro">
-      <h3>With a key</h3><div class="price">Contact the developer</div>
-      <ul><li>Multiple tags</li><li>Unlimited-day history &amp; replay</li><li>CSV / GPX export</li><li>Theft / movement alerts</li><li>Full Google Drive auto-sync</li></ul>
-    </div>
-  </div>
-
-  <p class="foot">
-    Open-source (GPL-3.0), built on <a href="https://github.com/leonboe1/GoogleFindMyTools">GoogleFindMyTools</a>.
-    Not affiliated with Google. Uses an unofficial method that may violate Google's Terms — use at your own risk,
-    for tracking your own property only.
-  </p>
-</div>
+  <section class="features" aria-label="主な機能">
+    <div><h2>移動履歴を再生</h2><p>期間を選んで検出地点を順番にたどれます。履歴は CSV・GPX 形式で書き出せます。</p></div>
+    <div><h2>移動を通知</h2><p>駐輪時にガードをオンにすると、タグの移動を検出したときに通知が届きます。周囲の環境によって検出が遅れることがあります。</p></div>
+    <div><h2>端末に記録</h2><p>記録を始めた後の履歴をスマートフォンに保存します。必要に応じて Google ドライブにもバックアップできます。</p></div>
+  </section>
+  <footer>
+    <p>FindLog は Google と提携していない非公式アプリです。Google アカウントとの連携が必要です。利用が Google の規約に抵触する可能性があります。自分の持ち物にのみご利用ください。地図の表示には外部サービスを利用し、住所表示時に最終検出地点の座標を Nominatim に送信します。</p>
+    <p><a href="https://github.com/Shekh-Muhsen/tag-tracker">Tag Tracker</a> と Leon Böttger 氏の <a href="https://github.com/leonboe1/GoogleFindMyTools">GoogleFindMyTools</a> を基にした <a href="https://github.com/neco222/tag-tracker.JP/blob/main/LICENSE">GPL-3.0</a> の派生版です。</p>
+  </footer>
+</main>
 </body>
 </html>

@@ -29,7 +29,7 @@ public class HelpActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTitle("使い方");
+        setTitle(getString(R.string.app_name) + " の使い方");
         onboard = getIntent().getBooleanExtra(EXTRA_ONBOARD, false);
         if (onboard && Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

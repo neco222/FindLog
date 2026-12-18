@@ -334,7 +334,7 @@ public class SettingsActivity extends Activity {
         String scope = storage == null ? "確認中…" : storage.optString("scope", "未確認");
         note("位置情報はまず端末に保存します。ドライブへの同期は任意です。端末だけに保存する場合は、両方の同期をオフにしてください。");
         section("Google ドライブ");
-        toggle(Symbol.CLOUD, "標準の自動同期", "TagTracker フォルダ", auto, v -> {
+        toggle(Symbol.CLOUD, "標準の自動同期", "保存先　TagTracker フォルダ", auto, v -> {
             if (auto) syncDrive(false);
             else new AlertDialog.Builder(this).setTitle("標準の自動同期をオンにしますか？")
                     .setMessage("同じ Google アカウントのドライブから履歴を復元し、設定した期間の位置情報を同期します。")
@@ -474,12 +474,12 @@ public class SettingsActivity extends Activity {
     }
 
     private void updatesPage() {
-        section("Tag Tracker 日本語版");
+        section(getString(R.string.app_name));
         item(Symbol.DOWNLOAD, "今すぐ更新を確認", "現在のバージョン　" + version, v -> {
             toast("更新を確認中…");
             UpdateChecker.check(this, true);
         });
-        note("起動時またはバックグラウンド処理時に、1 日 1 回を目安に GitHub で日本語版の更新を確認します。通知から変更内容を確認し、ダウンロードできます。");
+        note("起動時またはバックグラウンド処理時に、1 日 1 回を目安に GitHub で FindLog の更新を確認します。通知から変更内容を確認し、ダウンロードできます。");
     }
 
     /** On-demand proof: ask Google Drive what's actually in TagTracker/history and show the list. */
@@ -533,7 +533,7 @@ public class SettingsActivity extends Activity {
 
     private void showLegal() {
         String t = "Google との関係\n"
-                + "Tag Tracker は独立したオープンソースアプリです。Google による開発、推奨、サポートは受けていません。"
+                + "FindLog は Tag Tracker をもとにした独立したオープンソースアプリです。Google による開発、推奨、サポートは受けていません。"
                 + "「Google」「Find Hub」「Android」は Google LLC の商標です。\n\n"
                 + "非公式の接続方法とリスク\n"
                 + "オープンソースの GoogleFindMyTools を使い、非公式の方法で Find Hub ネットワークに接続します。"
@@ -602,7 +602,7 @@ public class SettingsActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("text/csv");
-        i.putExtra(Intent.EXTRA_TITLE, "TagTracker-history.csv");
+        i.putExtra(Intent.EXTRA_TITLE, "FindLog-history.csv");
         try {
             startActivityForResult(i, REQ_DRIVE_FILE);
         } catch (Exception e) {

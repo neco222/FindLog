@@ -32,7 +32,7 @@ def _retry(make_request):
 DRIVE = "https://www.googleapis.com/drive/v3"
 UPLOAD = "https://www.googleapis.com/upload/drive/v3"
 FOLDER_MIME = "application/vnd.google-apps.folder"
-ROOT_FOLDER = "TagTracker"
+ROOT_FOLDER = "TagTracker"  # Keep existing Drive backups accessible after the FindLog rename.
 SUB_FOLDER = "history"
 
 
@@ -86,7 +86,7 @@ class DriveClient:
             r = _retry(lambda: requests.patch(f"{UPLOAD}/files/{existing['id']}?uploadType=media",
                        headers={**self.h, "Content-Type": content_type}, data=data, timeout=120))
         else:
-            b = "tagtracker7boundary"
+            b = "findlog7boundary"
             body = (f"--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
                     + json.dumps({"name": name, "parents": [parent_id]})
                     + f"\r\n--{b}\r\nContent-Type: {content_type}\r\n\r\n").encode() + data + f"\r\n--{b}--".encode()

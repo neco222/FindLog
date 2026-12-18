@@ -10,7 +10,7 @@ for attempt in {1..90}; do
     git fetch --quiet --no-tags origin refs/heads/signing-certificate
     if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
         git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/signature.json"
-        python3 -I ja/offline.py "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/signature.json" "$RUNNER_TEMP/TagTracker-JP.apk"
+        python3 -I ja/offline.py "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/signature.json" "$RUNNER_TEMP/FindLog.apk"
         exit 0
     fi
     sleep 10

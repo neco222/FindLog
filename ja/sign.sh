@@ -27,7 +27,7 @@ fi
 tools=$(find -L "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -E '/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
 echo "Using Android build-tools ${tools##*/}"
 test -x "$tools/apksigner"
-apk=TagTracker-JP.apk
+apk=FindLog.apk
 "$tools/zipalign" -c 4 unsigned.apk
 "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias tagtracker-jp \
     --ks-pass pass:changeit --key-pass pass:changeit --out "$apk" unsigned.apk

@@ -1,47 +1,42 @@
-# Tag Tracker — Legal, Disclaimer & Privacy
+# FindLog の利用上の注意とプライバシー
 
-> **Not affiliated with Google.** Tag Tracker is an independent, open-source project. It is **not**
-> created, endorsed, sponsored, or supported by Google LLC. "Google", "Find Hub", "Find My Device",
-> and "Android" are trademarks of Google LLC, used here only to describe compatibility, nominatively.
+FindLog は、Google の Find Hub に対応したタグの検出記録を保存し、持ち物の移動を地図で確認するためのオープンソースソフトウェアです。Google LLC による開発、承認、支援、サポートは受けていません。Google、Find Hub、Find My Device、Android は Google LLC の商標であり、対応サービスや動作環境を示すために使用しています。
 
-## What this app is
-Tag Tracker records and shows the **location history** of Bluetooth trackers that report to Google's
-Find network — history that the official Find Hub app does not keep. It is intended for **personal use
-by the owner of the tracker**, to keep track of **their own property**.
+## 利用にあたって
 
-## Disclaimer (please read)
-- Tag Tracker uses an **unofficial method** to read the Find network (the open-source
-  [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools)). Google provides no public API,
-  and **Google may change or block this at any time**, which could stop the app working.
-- Using an unofficial client **may violate Google's Terms of Service.** You use this app **at your own
-  risk**, including any risk to your Google account. If you are not comfortable with that, do not use it.
-- The software is provided **"AS IS", without warranty of any kind.** The authors are not liable for any
-  damages, data loss, account issues, or missed/incorrect locations.
+- ご自身で所有するタグ、または所有者から追跡の許可を得たタグにのみ使用してください。
+- 本人の同意なく、居場所を調べたり行動を監視したりしないでください。地域のプライバシー、ストーカー行為、監視に関する法令を守ってください。
+- 盗難が疑われる場合は、表示された場所で相手に直接接触せず、警察に相談してください。
 
-## Acceptable use — you agree that you will
-- Only track trackers **you own** or are **authorised by the owner** to track.
-- **Not** use it to locate, follow, monitor, or surveil **any person** without their knowledge and consent.
-- Comply with all **laws in your country/region**, including privacy, stalking, and surveillance laws.
+FindLog は [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) を使い、非公式の方法で Google のネットワークから検出情報を取得します。Google の仕様変更やアクセス制限によって動作しなくなる場合があります。非公式クライアントの利用が Google の利用規約に抵触し、アカウントに影響するおそれがあります。これらのリスクを理解したうえでご利用ください。
 
-Tracking a person without consent is illegal in many places and is **strictly not a supported use.**
-If a tracker is lost or stolen, use the location with the **police** — do not confront anyone yourself.
+検出時刻や位置には誤差や欠落が生じます。地図に示す線は、記録された地点を順に結んだものです。表示された地点に今もタグがあるとは限りません。
 
-## Privacy and data storage in the Japanese edition
+## データの保存先
 
-- The Android app stores history and Google sign-in tokens on your device. It needs no developer-operated server. The optional web app stores data on your own server.
-- The app contacts Google to retrieve Find Hub reports. If you enable Drive backup, the app copies history to your chosen destination. Removing the Android app deletes its local data and leaves your Drive files intact.
-- Leaflet 1.9.4 is bundled locally. The map requests tiles for the visible area from Google by default, or from the provider you choose. The other providers are OpenStreetMap and Esri.
-- To show an address, the app sends the selected tag's latest known coordinates to Nominatim. Opening directions sends the destination to Google Maps. Check the recipient before sharing a location or exporting history.
-- Android contacts GitHub for Japanese release checks and APK downloads. There is no automatic import of changes from the original project.
+| 利用形態 | 保存する内容と場所 |
+| --- | --- |
+| Android 版 | 検出履歴と Google の認証情報をアプリの端末内データに保存します。開発者が運営する専用サーバーは使用しません。 |
+| Android 版の同期 | 有効にすると、指定した Google ドライブやファイルに履歴を書き込みます。アプリを削除すると端末内のアプリデータは消えますが、ドライブ上のファイルや書き出した履歴は残ります。 |
+| Web 版 | 検出履歴、Google の認証情報、ログインに必要なデータを自分で管理するサーバーに保存します。同じサーバーの利用者は共通の履歴を閲覧できます。 |
+| Web 版のバックアップ | rclone の転送先を設定すると、データベースの複製と月別の CSV をその保存先に送信します。 |
 
-## Open-source & attribution
+## 外部との通信
 
-- The Japanese edition is a derivative of [Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker). Each release links to its corresponding source.
-- [Leaflet](https://leafletjs.com/) is distributed under the [BSD 2-Clause License](web/static/leaflet/LICENSE).
-- Tag Tracker is licensed under the **GNU GPL v3.0** (see `LICENSE`).
-- It builds on **GoogleFindMyTools** by Leon Böttger, also GPL-3.0. Full credit and thanks to that project.
-- Because it is GPL, you are free to inspect, modify, and share the source. If you distribute it, you must
-  keep it under GPL and provide the source.
+- **Google** と通信してログイン、暗号鍵のロック解除、Find Hub の検出情報の取得を行います。
+- 地図の描画には同梱の Leaflet 1.9.4 を使います。表示範囲に応じた地図画像を、初期設定では Google から取得します。地図の種類を切り替えると、OpenStreetMap や Esri にも接続します。
+- **住所の表示には、選択したタグの最終検出地点の緯度と経度を Nominatim に送信します。** Google ドライブへの同期がオフでもこの通信は発生します。
+- ルートを検索すると、目的地の座標が Google マップに渡ります。位置の共有や履歴の書き出しを行う前に、宛先と保存場所を確認してください。
+- Android 版は FindLog の新しいリリースの確認と APK のダウンロードのため、GitHub に接続します。
 
-## Contact
-Questions or takedown requests: <add your contact email here>.
+## 免責事項
+
+本ソフトウェアは現状のまま提供されます。適用法令の許す範囲で、作者は動作や位置情報の正確性、特定の用途への適合性を保証せず、利用に伴う損害、データの消失、アカウントの問題、検出の欠落や誤りについて責任を負いません。
+
+## ライセンスとクレジット
+
+FindLog は [Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker) および Leon Böttger 氏の [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) を基に開発した [GNU GPL v3.0](LICENSE) の派生ソフトウェアです。ソースコードの閲覧、改変、再配布ができます。再配布の際は GPL の条件を守り、著作権表示とライセンスを維持し、対応するソースコードを提供してください。
+
+同梱の [Leaflet](https://leafletjs.com/) には [BSD 2-Clause License](web/static/leaflet/LICENSE) が適用されます。
+
+[FindLog のソースコード](https://github.com/neco222/FindLog) ・ [リリースごとの変更内容と対応ソース](https://github.com/neco222/FindLog/releases)

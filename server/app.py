@@ -28,7 +28,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Tag Tracker", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="FindLog", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
@@ -175,18 +175,18 @@ def history(device_id: str, start: int, end: int, format: str = "json", user: st
             w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(p["ts"])), p["ts"], p["lat"], p["lon"],
                         p["altitude"], p["accuracy"], p["is_own_report"], p["semantic_name"] or ""])
         return Response(buf.getvalue(), media_type="text/csv",
-                        headers={"Content-Disposition": f'attachment; filename="track-{start}-{end}.csv"'})
+                        headers={"Content-Disposition": f'attachment; filename="FindLog-{start}-{end}.csv"'})
     if format == "gpx":
         pts = "".join(
             f'<trkpt lat="{p["lat"]}" lon="{p["lon"]}"><time>'
             f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(p["ts"]))}</time></trkpt>'
             for p in points if p["lat"] is not None
         )
-        gpx = ('<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Tag Tracker" '
+        gpx = ('<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="FindLog" '
                'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'
                f'{escape(device_id)}</name><trkseg>{pts}</trkseg></trk></gpx>')
         return Response(gpx, media_type="application/gpx+xml",
-                        headers={"Content-Disposition": f'attachment; filename="track-{start}-{end}.gpx"'})
+                        headers={"Content-Disposition": f'attachment; filename="FindLog-{start}-{end}.gpx"'})
     return {"points": points}
 
 

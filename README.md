@@ -1,223 +1,40 @@
-# Tag Tracker 日本語版
+# FindLog
 
-[最新の APK をダウンロード](https://github.com/neco222/tag-tracker.JP/releases/latest/download/TagTracker-JP.apk) ・ [リリース一覧](https://github.com/neco222/tag-tracker.JP/releases) ・ [使い方と設定](README.ja.md)
+**鍵やバッグが最後に見つかった場所と、そこまでの移動を地図で振り返れます。**
 
-Find Hub 対応タグの検出地点と時刻を保存し、持ち物の移動を地図で振り返るアプリです。Android 版は専用サーバーなしで利用できます。複数のタグや保存済みの全履歴を無料で確認できます。
+FindLog は Google の Find Hub に対応したタグの検出時刻と位置を記録します。複数のタグを登録して、保存した全期間の履歴を無料で確認できます。
 
-## v4.0 の使い方
+[FindLog.apk をダウンロード](https://github.com/neco222/tag-tracker.JP/releases/latest/download/FindLog.apk) ・ [更新内容](https://github.com/neco222/tag-tracker.JP/releases) ・ [使い方と設定](README.ja.md) ・ [Web 版のセットアップ](README.ja.md#web-版)
 
-1. **マイデバイス**から持ち物を選ぶと、地図と最新の検出記録が最大 4 件表示されます。
-2. **すべて見る**を開くと、記録を新しい順にたどれます。**期間指定**で開始日時と終了日時を選べます。
-3. **設定**から Google アカウント、バックグラウンドでの確認間隔、履歴の保存先、アプリロック、更新を管理できます。
+## 地図で移動をたどる
 
-以前の日本語版からは **設定 → アプリの更新 → 今すぐ更新を確認** で上書き更新できます。v4.0 からは日本語版を独立して開発し、本家の変更は自動で取り込みません。日本語版の新しいリリースは引き続きアプリから確認できます。
+- **マイデバイス** から持ち物を選ぶと、地図の下に最新の検出記録が最大 4 件表示されます。パネルの上端をドラッグすると、地図を広げられます。
+- **すべて見る** で過去の記録を新しい順に確認できます。**期間指定** では日付に加えて時刻も選べます。
+- 移動を時系列で再生したり、記録を CSV や GPX に書き出したりできます。
 
-このアプリは Google 非公式です。ご自身の持ち物にのみ使用してください。位置の取得や地図の表示には外部通信が必要です。住所を表示するときは最終検出地点の座標を Nominatim に送信します。[通信先と保存先](README.ja.md#外部サービスとの通信)を確認のうえご利用ください。
+地図の線は検出地点を時刻順に結んだものです。検出されなかった区間の道順や、記録を始める前の移動はわかりません。
 
-[開発中のソース](https://github.com/neco222/tag-tracker.JP/tree/main) ・ [配布版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions/workflows/japanese-apk.yml)
+## 使い始める
 
-[Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker) と Leon Böttger 氏の [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) に基づく [GPL-3.0](LICENSE) の派生版です。
+| | Android 版 | Web 版 |
+| --- | --- | --- |
+| 必要なもの | Android 7.0 以降の ARM64 端末 | 自分で管理する PC またはサーバー |
+| 履歴の保存先 | 端末内。Google ドライブへの同期は任意 | サーバーの `data/` フォルダー |
+| 記録のタイミング | 手動更新とバックグラウンドでの定期確認 | サーバーの稼働中に定期確認 |
+| 手順 | [APK のインストールと初期設定](README.ja.md#android-で使い始める) | [Linux・macOS・Windows・Docker](README.ja.md#web-版) |
 
-<details>
-<summary>本家の README 原文（英語・参考資料）</summary>
+Android 版は専用サーバーなしで動作します。上の APK をインストールし、**設定 → Google アカウント** からタグを登録したアカウントを連携してください。
 
-以下は日本語版の変更を加える前の説明です。配布先、署名方法、画面構成、外部通信については上記の日本語版ガイドをご参照ください。
+**旧「Tag Tracker 日本語版」をお使いの方へ**　アプリ ID と署名鍵は共通です。端末内の履歴を残すには、旧版をアンインストールせずに FindLog.apk で上書き更新してください。互換用の TagTracker-JP.apk も同じ内容です。
 
-# Tag Tracker
+## 位置情報の取り扱い
 
-**🌐 Website:** https://shekh-muhsen.github.io/tag-tracker-web/ &nbsp;·&nbsp;
-**⬇ Download APK:** [OneDrive folder](https://1drv.ms/f/c/d253a14c69792d4f/IgD2Wvb7ZuMkRYcGL9R43zagAfLFCZ9MhQ_tpxYC5Lf0UwM?e=tLMbGT) (updated time to time) or [GitHub Releases](../../releases) &nbsp;·&nbsp;
-**Source:** this repo (open-source, GPL-3.0)
+FindLog は Google 非公式のクライアントです。自分の持ち物か、所有者から許可を得たタグにのみ使用してください。Google の仕様変更で利用できなくなる場合や、アカウントに影響するおそれがあります。
 
-Keeps the **full location history** of your Google **Find Hub** tags and shows it on a map.
-The Find Hub app only shows where a tag is *right now*. Tag Tracker checks Find Hub every few minutes,
-**saves every location it gets**, and lets you look back over today, 2 days, 7 days, 30 days, 90 days, a
-full year, or any date range you choose.
+位置の取得と地図の表示には外部通信が必要です。**住所を表示するときは、選択したタグの最終検出地点の座標を Nominatim に送信します。** 利用前に[通信先と保存先](README.ja.md#外部サービスとの通信)と[利用上の注意](LEGAL.md)をご確認ください。
 
-- 🌐 **Web app** with login. Shows the travel path on a map, lets you replay the trip, gives distance and time stats, and exports CSV or GPX files.
-- 📱 **Android app** (`android/`). GitHub Actions builds the APK automatically.
-- 🔒 Private by default. Your locations and Google tokens stay on your own server, in `data/`.
+## 開発とライセンス
 
-## How it works
+[開発中のソース](https://github.com/neco222/tag-tracker.JP/tree/main) ・ [配布版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions) ・ [署名と配布の仕組み](README.ja.md#開発と配布)
 
-```
-Tag ──BLE──▶ nearby Android phones ──▶ Google Find Hub (end-to-end encrypted)
-                                             │  every N minutes
-                                             ▼
-                          Tag Tracker server (this repo, runs on your PC / VPS / Raspberry Pi)
-                          • signs in to your Google account (one time)
-                          • decrypts the reports and stores them in SQLite
-                                             │
-                               web browser  /  Android app  (login required)
-```
-
-Google has no public Find Hub API. The server uses the open-source
-[GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools), which works like the official Find Hub app does.
-
-**Things to know**
-
-- History starts **when you start the server**. Google does not keep old history, so earlier trips can't be loaded.
-- The server only records **while it is running**. For unbroken history, run it on a machine that stays on, such as a cheap VPS, a Raspberry Pi or an always-on PC.
-- The tag reports a location only when an Android phone passes near it. Quiet areas give fewer points.
-- On your phone, open Find Hub settings and turn on **"Find your offline devices" → "With network in all areas"** to get the most reports.
-- This uses an unofficial API, so a Google change could break it for a while. If it does, update the pinned `GoogleFindMyTools` commit in `setup.ps1`, `setup.sh` and `Dockerfile`.
-- Don't set the check interval too short. Every **10 minutes** (the default) is a sensible value.
-
-## 1. Install the server (Windows)
-
-You need Python 3.11+, Git and Google Chrome.
-
-```powershell
-git clone https://github.com/<you>/tag-tracker.git
-cd tag-tracker
-powershell -ExecutionPolicy Bypass -File setup.ps1
-```
-
-Create your web login:
-
-```powershell
-.\.venv\Scripts\python -m server.manage adduser myname
-```
-
-Connect your Google account (one time only):
-
-```powershell
-.\.venv\Scripts\python -m server.manage google-login
-```
-
-A Chrome window opens. Sign in to the **Google account you use in Find Hub**. Google may also ask for
-your phone's **screen lock PIN or pattern**, which unlocks the encryption key for your tags' locations. The tokens are saved to
-`data/google_secrets.json`. **Keep this file private.** It gives access to your Find Hub.
-
-Start the server:
-
-```powershell
-.\start.ps1
-```
-
-Open http://localhost:8000 and sign in.
-
-Want to try the map before connecting your tag? Run `python -m server.manage demo` to add a sample tag with a year of fake history.
-
-### Linux / Raspberry Pi / VPS
-
-```sh
-sh setup.sh
-.venv/bin/python -m server.manage adduser myname
-# Headless machines have no Chrome. Run google-login on your Windows PC,
-# then copy data/google_secrets.json into this machine's data/ folder.
-.venv/bin/python -m server
-```
-
-Or use Docker: `docker compose up -d`, then run `docker compose exec tracker python -m server.manage adduser myname`.
-
-### Settings (environment variables)
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `TT_POLL_MINUTES` | `10` | How often to check Find Hub |
-| `TT_PORT` | `8000` | Web port |
-| `TT_DATA_DIR` | `./data` | Folder for the database and secrets |
-| `TT_COOKIE_SECURE` | `0` | Set to `1` when you serve the site over HTTPS |
-| `TT_SESSION_DAYS` | `30` | How long a login lasts |
-| `TT_RCLONE_REMOTE` | *(off)* | Google Drive backup target, e.g. `gdrive:TagTracker` |
-| `TT_BACKUP_MINUTES` | `60` | How often to back up |
-
-## Google Drive backup (keep your history safe online)
-
-The server can copy your data to Google Drive every hour. It uploads:
-- `tracker.db`: the full database, which you can restore on any machine
-- `csv/locations-YYYY-MM.csv`: one file per month that you can open in Google Sheets
-
-Google sign-in tokens are **never** uploaded.
-
-1. Install [rclone](https://rclone.org/downloads/). On Windows, run `winget install Rclone.Rclone`.
-2. Connect it to your Drive: run `rclone config` and choose **n** (new remote). Name it `gdrive`, pick storage **drive**, and leave
-   client id and secret blank. Choose scope **1** (full access) or **3** (`drive.file`, which only sees files rclone creates). Accept the rest,
-   then sign in to Google in the browser that opens.
-3. Turn on the backup before you start the server:
-   ```powershell
-   $env:TT_RCLONE_REMOTE = "gdrive:TagTracker"
-   .\start.ps1
-   ```
-   A `TagTracker` folder appears in your Drive. The status line in the web app shows when the last backup ran.
-
-Other commands: `python -m server.manage backup` uploads a backup now. `python -m server.manage restore` downloads the
-Drive backup onto a new machine. Stop the server before you restore.
-
-With Docker, copy your `rclone.conf` (run `rclone config file` to find it) into `data/`, then set `TT_RCLONE_REMOTE` in `docker-compose.yml`.
-
-## 2. Reach it from your phone and from anywhere
-
-Pick one:
-
-- **Tailscale** (easiest and private): install Tailscale on the server and on your phone. Then use `http://<server-tailscale-name>:8000`.
-- **Cloudflare Tunnel** (a public HTTPS address, no router changes): run `cloudflared tunnel --url http://localhost:8000`, or set up a named tunnel. Then set `TT_COOKIE_SECURE=1`.
-- A VPS with a reverse proxy (Caddy or nginx) and HTTPS.
-
-Don't open port 8000 on your router without HTTPS.
-
-## Android app (works on its own — no server needed)
-
-The Android app is **standalone**: it signs in to Google, checks Find Hub **in the background**, stores the
-history on the phone, and backs it up to **Google Drive**. You do not need to run the Python server for the app.
-(The server above is an optional alternative for people who want an always-on machine and a web login.)
-
-**Install:** open **Actions → Android APK → latest run** in GitHub and download the **TagTracker-apk** artifact
-(or grab the APK from the latest [Release](../../releases)). Unzip if needed, copy to your phone, and install it
-(allow "install unknown apps"). To cut a release with the APK attached: `git tag v2.0 && git push --tags`.
-
-**First run** opens a setup screen:
-1. **Sign in to Google** — a Google page opens; sign in with the account you use in Find Hub.
-2. **Unlock encryption keys** — a Google page asks for your phone's screen lock (PIN/pattern). This releases the
-   keys that decrypt the tag's location. Your password and PIN are typed into Google's own pages; the app never sees them.
-3. **Background checking** — pick how often to check (15 min minimum, an Android limit) and tap **Allow background
-   running** so Android doesn't suspend it.
-4. **Back up to Google Drive** — tap **Choose Google Drive file** and create a file such as `TagTracker-history.csv`
-   inside your Drive. The app overwrites it with your full history every hour. You can open it in Google Sheets.
-
-Then tap **Open map** for the same map, history ranges and trip replay as the web app.
-
-*How it runs offline:* the app bundles the Python location code (via [Chaquopy](https://chaquo.com/chaquopy/)) and
-runs it with Android WorkManager, so checks continue when the app is closed and after a reboot. Because of Android
-battery limits, exact timing varies and the phone must have a network connection when a check runs.
-
-*Note on Drive:* the app writes to **one Drive file you pick**, using the normal file picker, so there is no Google
-Cloud project or API key to set up. It does not need the full server's rclone setup.
-
-*Optional: stable signing.* By default each build is signed with a temporary debug key, so moving to a newer
-build may mean uninstalling the old one first. To avoid that, create a keystore and add these repository secrets:
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-
-## Admin commands
-
-```
-python -m server.manage adduser <name>   # add a user or reset their password
-python -m server.manage deluser <name>
-python -m server.manage users
-python -m server.manage poll             # fetch locations once
-```
-
-## Legal, disclaimer & privacy
-
-**Not affiliated with Google.** Tag Tracker is an independent, open-source project — not created,
-endorsed, or supported by Google LLC. "Google", "Find Hub", "Find My Device" and "Android" are
-trademarks of Google LLC, used nominatively to describe compatibility.
-
-It reads the Find network with the **unofficial** [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
-Google provides no public API and **may block this at any time**; using an unofficial client **may violate
-Google's Terms of Service**. **Use at your own risk**, including risk to your Google account.
-
-**Track only your own property** — never a person without their knowledge and consent (illegal in many
-places). If something is stolen, give the location to the **police**; don't confront anyone.
-
-**Privacy:** your data stays on your phone and, if enabled, your own Google Drive. The app has **no servers
-of its own** and sends **no data to the developer** or any third party.
-
-Provided **"AS IS", without warranty**. See [LEGAL.md](LEGAL.md) for the full text.
-
-## License
-
-GPL-3.0, the same license as GoogleFindMyTools, which this project builds on. Full credit to Leon Böttger.
-
-</details>
+FindLog は [Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker) と Leon Böttger 氏の [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) に基づき、[GNU GPL v3.0](LICENSE) で公開しています。地図の描画には [Leaflet 1.9.4](web/static/leaflet/LICENSE) を同梱しています。

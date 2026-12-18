@@ -1,4 +1,4 @@
-name: Japanese APK
+name: FindLog APK
 on:
   workflow_dispatch:
   push:
@@ -15,12 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: tag-tracker-jp
+  group: findlog-apk
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -30,8 +30,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: 日本語版のバージョンを決定
+      - name: FindLog のバージョンを決定
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,7 +75,7 @@ jobs:
           compression-level: 0
 
   ui:
-    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -105,7 +106,7 @@ jobs:
 
   release:
     needs: [build, ui]
-    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.ui.result == 'success'
+    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.ui.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -122,7 +123,7 @@ jobs:
         with:
           name: compiled-${{ github.run_id }}
           path: ${{ runner.temp }}
-      - name: 日本語版専用の鍵で署名、またはオフライン署名を受信
+      - name: FindLog 専用の鍵で署名、またはオフライン署名を受信
         env:
           JP_SIGNING_BUNDLE: ${{ secrets.JP_SIGNING_BUNDLE }}
         run: |
@@ -133,7 +134,7 @@ jobs:
           fi
       - name: APK の署名、アプリ ID、バージョンを検証
         run: bash ja/verify.sh
-      - name: 日本語版のソースと署名済み APK を公開
+      - name: FindLog のソースと署名済み APK を公開
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash ja/publish.sh

@@ -16,6 +16,11 @@ public final class ReleaseChecksTest {
     }
 
     public static void main(String[] args) throws IOException {
+        if (!"FindLog.apk".equals(ReleaseChecks.APK)) throw new AssertionError("Unexpected asset");
+        if (ReleaseChecks.code("v4.0-jp.5") != 5) throw new AssertionError("Legacy tag");
+        byte[] cert = {1, 2};
+        ReleaseChecks.checkIdentity("com.tagtracker.app.jp", "com.tagtracker.app.jp",
+                "v4.1-jp.6", "v4.1-jp.6", 5, 6, cert, cert);
         String tag = "v3.23-jp.42";
         if (ReleaseChecks.code(tag) != 42) throw new AssertionError();
         for (String bad : new String[]{"v3.23", "x-jp.0", "v3.23-jp.01", "x-jp.9999999999",

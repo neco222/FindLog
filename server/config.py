@@ -13,7 +13,7 @@ GOOGLE_SECRETS_PATH = DATA_DIR / "google_secrets.json"
 POLL_MINUTES = max(1.0, float(os.environ.get("TT_POLL_MINUTES", "10")))
 POLLING_ENABLED = os.environ.get("TT_POLLING", "1") != "0"
 
-# Online backup via rclone, e.g. "gdrive:TagTracker" (empty = off).
+# Online backup via rclone, e.g. "gdrive:FindLog" (empty = off).
 RCLONE_REMOTE = os.environ.get("TT_RCLONE_REMOTE", "").strip()
 BACKUP_MINUTES = max(5.0, float(os.environ.get("TT_BACKUP_MINUTES", "60")))
 

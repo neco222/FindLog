@@ -26,7 +26,7 @@ public class LockActivity extends Activity {
             finish();
             return;
         }
-        setTitle("Tag Tracker 日本語版");
+        setTitle(R.string.app_name);
 
         int pad = dp(24);
         LinearLayout root = new LinearLayout(this);
@@ -35,7 +35,7 @@ public class LockActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("アプリのパスワードを入力");
+        title.setText(getString(R.string.app_name) + " のパスワードを入力");
         title.setTextSize(20);
         title.setPadding(0, 0, 0, dp(16));
         root.addView(title);

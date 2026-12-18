@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /** Android-independent checks shared with the release tests. */
 final class ReleaseChecks {
-    static final String APK = "TagTracker-JP.apk";
+    static final String APK = "FindLog.apk";
     private static final Pattern TAG = Pattern.compile("[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}-jp\\.([1-9][0-9]{0,9})");
     private static final long MAX_BYTES = 512L * 1024 * 1024;
 
@@ -23,7 +23,7 @@ final class ReleaseChecks {
             long n = Long.parseLong(m.group(1));
             if (n <= Integer.MAX_VALUE) return (int) n;
         }
-        throw new IOException("日本語版のバージョン番号が不正です。");
+        throw new IOException("FindLog のバージョン番号が不正です。");
     }
 
     static void checkAsset(long size, String digest) throws IOException {
@@ -81,6 +81,6 @@ final class ReleaseChecks {
             throw new IOException("アプリの ID またはバージョンが一致しません。");
         if (signer == null || newSigner == null || signer.length == 0
                 || !MessageDigest.isEqual(signer, newSigner))
-            throw new IOException("インストール中の日本語版と署名が一致しません。");
+            throw new IOException("インストール中の FindLog と署名が一致しません。");
     }
 }

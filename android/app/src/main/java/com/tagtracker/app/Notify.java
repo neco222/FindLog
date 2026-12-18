@@ -33,11 +33,16 @@ final class Notify {
                 ch.setDescription("ガードモードの対象のタグが移動すると通知します");
                 nm.createNotificationChannel(ch);
             }
-            if (nm.getNotificationChannel(CHANNEL_UPDATE) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL_UPDATE, "アプリの更新",
-                        NotificationManager.IMPORTANCE_DEFAULT); // noticeable once, but not alarming
-                ch.setDescription("日本語版の更新があるときに通知します");
-                nm.createNotificationChannel(ch);
+            // Retain the existing channel ID and user preferences across the rename.
+            NotificationChannel updates = nm.getNotificationChannel(CHANNEL_UPDATE);
+            String description = ctx.getString(R.string.app_name) + " の更新があるときに通知します";
+            if (updates == null || !description.equals(updates.getDescription())) {
+                if (updates == null) {
+                    updates = new NotificationChannel(CHANNEL_UPDATE, "アプリの更新",
+                            NotificationManager.IMPORTANCE_DEFAULT);
+                }
+                updates.setDescription(description);
+                nm.createNotificationChannel(updates);
             }
         }
         return nm;
@@ -55,7 +60,7 @@ final class Notify {
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new Notification.Builder(ctx, CHANNEL_UPDATE)
                 : new Notification.Builder(ctx);
-        Notification n = b.setContentTitle("日本語版の更新があります（" + tag + "）")
+        Notification n = b.setContentTitle(ctx.getString(R.string.app_name) + " の更新があります（" + tag + "）")
                 .setContentText("タップして変更内容を確認し、ダウンロードできます。")
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(tap)
@@ -105,7 +110,7 @@ final class Notify {
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new Notification.Builder(ctx, CHANNEL)
                 : new Notification.Builder(ctx);
-        Notification n = b.setContentTitle("Tag Tracker が動作中です")
+        Notification n = b.setContentTitle(ctx.getString(R.string.app_name) + " が動作中です")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(tap)

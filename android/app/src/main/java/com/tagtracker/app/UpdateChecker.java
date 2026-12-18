@@ -21,6 +21,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -29,9 +30,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Japanese fork. Background checks can only notify. Download and install require a tap. */
+/** FindLog. Background checks can only notify. Download and install require a tap. */
 public final class UpdateChecker {
-    private static final String REPO = "neco222/tag-tracker.JP";
+    private static final String REPO = "neco222/FindLog";
+    private static final String PREVIOUS_REPO = "neco222/tag-tracker.JP";
     private static final String LAST = "jp_last_update_check";
     private static final long DAY = 86400000L;
     private static final AtomicBoolean downloading = new AtomicBoolean();
@@ -39,11 +41,12 @@ public final class UpdateChecker {
     private UpdateChecker() {}
 
     private static final class Release {
-        final String tag, notes, digest;
+        final String repo, tag, notes, digest;
         final long size;
         final int code;
 
-        Release(JSONObject release) throws Exception {
+        Release(String repo, JSONObject release) throws Exception {
+            this.repo = repo;
             if (release.getBoolean("draft") || release.getBoolean("prerelease"))
                 throw new IOException("正式版ではありません。");
             tag = release.getString("tag_name");
@@ -61,7 +64,7 @@ public final class UpdateChecker {
                     return;
                 }
             }
-            throw new IOException("日本語版 APK がありません。");
+            throw new IOException("FindLog の APK がありません。");
         }
     }
 
@@ -78,7 +81,7 @@ public final class UpdateChecker {
                 activity.runOnUiThread(() -> {
                     if (!alive(activity)) return;
                     if (release.code > versionCode(current)) prompt(activity, current.versionName, release);
-                    else toast(activity, "最新の日本語版を使用中です（" + current.versionName + "）。");
+                    else toast(activity, "最新の FindLog を使用中です（" + current.versionName + "）。");
                 });
             } catch (Exception e) {
                 activity.runOnUiThread(() -> toast(activity, "更新を確認できませんでした。しばらくしてからお試しください。"));
@@ -109,7 +112,7 @@ public final class UpdateChecker {
         for (int i = 0; i < 5; i++) {
             ReleaseChecks.checkUrl(url);
             HttpURLConnection c = (HttpURLConnection) url.openConnection();
-            c.setRequestProperty("User-Agent", "TagTracker-JP");
+            c.setRequestProperty("User-Agent", "FindLog");
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
@@ -117,6 +120,7 @@ public final class UpdateChecker {
             try {
                 int status = c.getResponseCode();
                 if (status == 200) return c;
+                if (status == 404) throw new FileNotFoundException("公開版が見つかりません。");
                 String next = c.getHeaderField("Location");
                 if (status < 300 || status >= 400 || next == null)
                     throw new IOException("HTTP " + status);
@@ -131,7 +135,17 @@ public final class UpdateChecker {
     }
 
     private static Release latest() throws Exception {
-        URL api = new URL("https://api.github.com/repos/" + REPO + "/releases/latest");
+        // A build installed before the repository rename must also update afterwards.
+        // Only try the old endpoint when the canonical one has no published release.
+        try {
+            return latest(REPO);
+        } catch (FileNotFoundException absent) {
+            return latest(PREVIOUS_REPO);
+        }
+    }
+
+    private static Release latest(String repo) throws Exception {
+        URL api = new URL("https://api.github.com/repos/" + repo + "/releases/latest");
         HttpURLConnection c = open(api);
         try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             int n;
@@ -140,7 +154,7 @@ public final class UpdateChecker {
                 if (out.size() + n > 1024 * 1024) throw new IOException("応答が大きすぎます。");
                 out.write(buf, 0, n);
             }
-            return new Release(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
+            return new Release(repo, new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
         } finally {
             c.disconnect();
         }
@@ -151,7 +165,7 @@ public final class UpdateChecker {
                 + String.format(Locale.JAPAN, "\nサイズ　%.1f MiB", r.size / 1048576.0)
                 + (r.notes.isEmpty() ? "" : "\n\n変更内容\n" + r.notes);
         AlertDialog dialog = new AlertDialog.Builder(a)
-                .setTitle("日本語版の更新があります")
+                .setTitle("FindLog の更新があります")
                 .setMessage(message)
                 .setPositiveButton("ダウンロードして更新", null)
                 .setNegativeButton("あとで", null)
@@ -197,7 +211,7 @@ public final class UpdateChecker {
             try {
                 apk = File.createTempFile("jp-update-", ".apk", a.getCacheDir());
                 // Construct our own URL. Never use arbitrary fields from release notes as links.
-                URL url = new URL("https://github.com/" + REPO + "/releases/download/" + r.tag
+                URL url = new URL("https://github.com/" + r.repo + "/releases/download/" + r.tag
                         + "/" + ReleaseChecks.APK);
                 HttpURLConnection c = open(url);
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {

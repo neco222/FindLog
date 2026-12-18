@@ -441,7 +441,7 @@ def export_gpx(path: str, device_id: str, start: int, end: int) -> int:
         f'<trkpt lat="{p["lat"]}" lon="{p["lon"]}"><time>'
         f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(p["ts"]))}</time></trkpt>' for p in pts)
     with open(path, "w", encoding="utf-8") as f:
-        f.write('<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Tag Tracker" '
+        f.write('<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="FindLog" '
                 'xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + body + "</trkseg></trk></gpx>")
     return len(pts)
 
