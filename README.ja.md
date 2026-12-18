@@ -21,7 +21,7 @@
 ## 管理者の初回設定
 
 1. フォークの [Actions](https://github.com/neco222/tag-tracker.JP/actions) でワークフローを有効にします。
-2. 日本語版専用の署名鍵を用意し、[Actions のシークレット作成画面](https://github.com/neco222/tag-tracker.JP/settings/secrets/actions/new) で名前を `JP_SIGNING_BUNDLE` にして登録します。アプリ利用者にはこの操作は不要です。既存の鍵を新しい鍵で上書きしないでください。
+2. 初回の署名に使用した日本語版専用の鍵を使い、[Actions のシークレット作成画面](https://github.com/neco222/tag-tracker.JP/settings/secrets/actions/new) で名前を `JP_SIGNING_BUNDLE` にして登録します。アプリ利用者にはこの操作は不要です。既存の鍵を新しい鍵で上書きしないでください。初回の証明書の SHA-256 は signing-certificate ブランチに記録します。
 3. [Japanese APK](https://github.com/neco222/tag-tracker.JP/actions/workflows/japanese-apk.yml) で **Run workflow** を選び、`main` で実行します。次回以降は定期実行されます。
 
 ## 自動同期と配布
