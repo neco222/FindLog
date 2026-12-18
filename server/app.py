@@ -41,7 +41,7 @@ app.add_middleware(
 def require_user(request: Request) -> str:
     user = request.session.get("user")
     if not user:
-        raise HTTPException(401, "Not logged in")
+        raise HTTPException(401, "ログインしていません")
     return user
 
 
@@ -61,10 +61,10 @@ def login(body: LoginBody, request: Request):
     now = time.time()
     _failed[ip] = [t for t in _failed[ip] if now - t < 900]
     if len(_failed[ip]) >= 10:
-        raise HTTPException(429, "Too many attempts. Try again in 15 minutes.")
+        raise HTTPException(429, "試行回数が上限に達しました。15 分後にもう一度お試しください。")
     if not db.check_login(body.username.strip(), body.password):
         _failed[ip].append(now)
-        raise HTTPException(401, "Wrong username or password")
+        raise HTTPException(401, "ユーザー名またはパスワードが違います")
     _failed.pop(ip, None)
     request.session["user"] = body.username.strip()
     return {"ok": True}
@@ -125,7 +125,7 @@ def edit_device(device_id: str, body: DeviceEdit, user: str = Depends(require_us
 @app.post("/api/poll-now")
 def poll_now(user: str = Depends(require_user)):
     if not POLLING_ENABLED:
-        raise HTTPException(400, "Polling is disabled on this server")
+        raise HTTPException(400, "このサーバーでは定期確認が無効です")
     poller.trigger_now()
     return {"ok": True}
 
@@ -135,11 +135,11 @@ def locate_now(device_id: str, user: str = Depends(require_user)):
     from . import finder
     st = finder.auth_state()
     if not st["signed_in"] or not st["unlocked"]:
-        raise HTTPException(400, "Google account not fully connected (needs sign-in + encryption unlock)")
+        raise HTTPException(400, "Google アカウントの接続が完了していません。ログインと暗号鍵のロック解除が必要です。")
     try:
         added = db.insert_locations(device_id, finder.locate(device_id))
     except Exception as e:
-        raise HTTPException(502, f"Could not locate: {e}")
+        raise HTTPException(502, f'位置情報を取得できませんでした。詳細\u3000{e}')
     return {"ok": True, "added": added}
 
 
@@ -147,12 +147,11 @@ def locate_now(device_id: str, user: str = Depends(require_user)):
 def sound(device_id: str, user: str = Depends(require_user)):
     from . import finder
     if not finder.auth_state()["signed_in"]:
-        raise HTTPException(400, "This server isn't connected to Google yet, so it can't ring the tag. "
-                                 "Ring/Locate need the Google location sign-in (Drive backup is separate).")
+        raise HTTPException(400, "このサーバーは Google に未接続のため、タグを鳴らせません。タグを鳴らしたり位置を確認したりするには、ドライブのバックアップとは別に位置情報用のログインが必要です。")
     try:
         finder.play_sound(device_id, True)
     except Exception as e:
-        raise HTTPException(502, f"Could not ring tag: {e}")
+        raise HTTPException(502, f'タグを鳴らせませんでした。詳細\u3000{e}')
     return {"ok": True}
 
 

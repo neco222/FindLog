@@ -22,21 +22,21 @@ final class Notify {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
             if (nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "Sync status",
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "同期状況",
                         NotificationManager.IMPORTANCE_LOW); // low = no sound, minimal battery
-                ch.setDescription("Shows when the app checks Find Hub and syncs to Google Drive");
+                ch.setDescription("Find Hub の確認や Google ドライブへの同期状況を表示します");
                 nm.createNotificationChannel(ch);
             }
             if (nm.getNotificationChannel(CHANNEL_ALERT) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL_ALERT, "Theft / movement alerts",
+                NotificationChannel ch = new NotificationChannel(CHANNEL_ALERT, "盗難・移動アラート",
                         NotificationManager.IMPORTANCE_HIGH); // loud: this is the important one
-                ch.setDescription("Alerts you when a guarded tag moves");
+                ch.setDescription("ガードモードの対象のタグが移動すると通知します");
                 nm.createNotificationChannel(ch);
             }
             if (nm.getNotificationChannel(CHANNEL_UPDATE) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL_UPDATE, "App updates",
+                NotificationChannel ch = new NotificationChannel(CHANNEL_UPDATE, "アプリの更新",
                         NotificationManager.IMPORTANCE_DEFAULT); // noticeable once, but not alarming
-                ch.setDescription("Tells you when a new version of the app is available");
+                ch.setDescription("日本語版の更新があるときに通知します");
                 nm.createNotificationChannel(ch);
             }
         }
@@ -55,8 +55,8 @@ final class Notify {
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new Notification.Builder(ctx, CHANNEL_UPDATE)
                 : new Notification.Builder(ctx);
-        Notification n = b.setContentTitle("Update available (" + tag + ")")
-                .setContentText("Tap to update Tag Tracker. Your login and history stay.")
+        Notification n = b.setContentTitle("日本語版の更新があります（" + tag + "）")
+                .setContentText("タップして変更内容を確認し、ダウンロードできます。")
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
@@ -83,12 +83,12 @@ final class Notify {
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new Notification.Builder(ctx, CHANNEL_ALERT)
                 : new Notification.Builder(ctx).setPriority(Notification.PRIORITY_HIGH);
-        Notification n = b.setContentTitle("⚠ " + name + " is moving!")
-                .setContentText("Moved " + movedM + " m. Tap to see the map.")
+        Notification n = b.setContentTitle("⚠ " + name + " が移動しています")
+                .setContentText("移動距離は " + movedM + " m です。タップして地図を表示します。")
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(R.drawable.ic_launcher, "Ring tag", ringPi).build())
-                .addAction(new Notification.Action.Builder(R.drawable.ic_launcher, "Open in Maps", mapsPi).build())
+                .addAction(new Notification.Action.Builder(R.drawable.ic_launcher, "タグを鳴らす", ringPi).build())
+                .addAction(new Notification.Action.Builder(R.drawable.ic_launcher, "Google マップで開く", mapsPi).build())
                 .setAutoCancel(true)
                 .build();
         try {
@@ -105,7 +105,7 @@ final class Notify {
         Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new Notification.Builder(ctx, CHANNEL)
                 : new Notification.Builder(ctx);
-        Notification n = b.setContentTitle("Tag Tracker is running")
+        Notification n = b.setContentTitle("Tag Tracker が動作中です")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(tap)

@@ -38,9 +38,9 @@ def verify(key: str, device_id: str, activated_ts: int = 0) -> dict:
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(PUBLIC_KEY_HEX)).verify(sig, payload)
         data = json.loads(payload)
     except (ValueError, InvalidSignature, Exception):
-        return {"licensed": False, "tags": FREE_TAGS, "dur": 0, "reason": "Invalid or corrupted key"}
+        return {"licensed": False, "tags": FREE_TAGS, "dur": 0, "reason": "キーが無効か破損しています"}
     if data.get("d") not in ("*", device_id):
-        return {"licensed": False, "tags": FREE_TAGS, "dur": 0, "reason": "This key belongs to a different phone"}
+        return {"licensed": False, "tags": FREE_TAGS, "dur": 0, "reason": "このキーは別の端末用です"}
     now = int(time.time())
     exp = int(data.get("e", 0) or 0)          # absolute expiry epoch (0 = none)
     dur = int(data.get("dur", 0) or 0)        # days-from-activation (0 = none)
@@ -48,5 +48,5 @@ def verify(key: str, device_id: str, activated_ts: int = 0) -> dict:
         exp_from_activation = int(activated_ts) + dur * 86400
         exp = exp_from_activation if not exp else min(exp, exp_from_activation)
     if exp and now > exp:
-        return {"licensed": False, "tags": FREE_TAGS, "dur": dur, "reason": "Key expired"}
+        return {"licensed": False, "tags": FREE_TAGS, "dur": dur, "reason": "キーの有効期限が切れています"}
     return {"licensed": True, "tags": int(data.get("t", 1)), "expiry": exp, "dur": dur, "reason": ""}

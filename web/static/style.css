@@ -121,3 +121,18 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px c
   .panel-head { border-radius: 18px 18px 0 0; }
   .leaflet-bottom { bottom: 0; }
 }
+
+/* Japanese header, date range and action buttons on small cover screens. */
+:lang(ja) .panel-head { gap: 5px; flex-wrap: wrap; }
+:lang(ja) .sync-badge { padding-inline: 7px; gap: 4px; }
+:lang(ja) .panel-body { grid-template-columns: minmax(0, 1fr); }
+:lang(ja) .row > button { padding-inline: 4px; min-width: 76px; }
+:lang(ja) .latest, :lang(ja) .muted { overflow-wrap: anywhere; }
+:lang(ja) .custom { grid-template-columns: minmax(0, 1fr); }
+:lang(ja) .custom button { grid-column: auto; }
+:lang(ja) .custom input { min-width: 0; }
+@media (max-width: 385px) {
+  :lang(ja) .panel-head { padding-inline: 10px; }
+  :lang(ja) .panel-head .brand { font-size: 14px; }
+  :lang(ja) .sync-badge { font-size: 10px; }
+}

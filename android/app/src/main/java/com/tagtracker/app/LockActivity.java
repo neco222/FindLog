@@ -26,7 +26,7 @@ public class LockActivity extends Activity {
             finish();
             return;
         }
-        setTitle("Tag Tracker");
+        setTitle("Tag Tracker 日本語版");
 
         int pad = dp(24);
         LinearLayout root = new LinearLayout(this);
@@ -35,18 +35,18 @@ public class LockActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("Enter app password");
+        title.setText("アプリのパスワードを入力");
         title.setTextSize(20);
         title.setPadding(0, 0, 0, dp(16));
         root.addView(title);
 
         EditText input = new EditText(this);
-        input.setHint("App password");
+        input.setHint("アプリのパスワード");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         root.addView(input, wide());
 
         Button unlock = new Button(this);
-        unlock.setText("Unlock");
+        unlock.setText("ロック解除");
         unlock.setAllCaps(false);
         root.addView(unlock, wide());
 
@@ -55,12 +55,12 @@ public class LockActivity extends Activity {
         root.addView(hint);
 
         Button forgot = new Button(this);
-        forgot.setText("Forgot? Show hint");
+        forgot.setText("パスワードを忘れた場合はヒントを表示");
         forgot.setAllCaps(false);
         forgot.setBackground(null);
         forgot.setOnClickListener(v -> {
             String h = TagApp.appHint(this);
-            hint.setText(h.isEmpty() ? "No hint was set for this phone." : "Hint: " + h);
+            hint.setText(h.isEmpty() ? "この端末にはヒントが設定されていません。" : "ヒント　" + h);
         });
         root.addView(forgot);
 
@@ -70,7 +70,7 @@ public class LockActivity extends Activity {
                 finish();
             } else {
                 input.setText("");
-                Toast.makeText(this, "Wrong password", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "パスワードが違います", Toast.LENGTH_SHORT).show();
             }
         };
         unlock.setOnClickListener(v -> tryUnlock.run());

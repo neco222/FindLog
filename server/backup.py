@@ -23,10 +23,10 @@ status = {"enabled": bool(RCLONE_REMOTE), "remote": RCLONE_REMOTE, "last_run": N
 def _rclone(*args):
     exe = shutil.which("rclone")
     if not exe:
-        raise RuntimeError("rclone is not installed (see README: Google Drive backup)")
+        raise RuntimeError("rclone がインストールされていません。README の Google ドライブへのバックアップ手順をご覧ください。")
     r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
-        raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"rclone exit {r.returncode}")
+        raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f'rclone 終了コード\u3000{r.returncode}')
 
 
 def _month_bounds(year, month):

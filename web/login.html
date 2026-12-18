@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tag Tracker – Sign in</title>
+<title>Tag Tracker にログイン</title>
 <link rel="stylesheet" href="static/style.css">
 <link rel="manifest" href="static/manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
@@ -11,13 +11,13 @@
 <body class="login-body">
 <form class="login-card" id="f">
   <div class="brand"><span class="dot"></span> Tag Tracker</div>
-  <p class="muted">Sign in to see your tag's travel history.</p>
-  <label>Username<input name="username" autocomplete="username" required autofocus></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-  <button type="submit" class="primary">Sign in</button>
+  <p class="muted">ログインすると、タグの移動履歴を確認できます。</p>
+  <label>ユーザー名<input name="username" autocomplete="username" required autofocus></label>
+  <label>パスワード<input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit" class="primary">ログイン</button>
   <p class="error" id="err"></p>
-  <button type="button" class="link" id="server" hidden onclick="TagTrackerApp.changeServer()">Change server</button>
-  <p class="muted small" style="text-align:center;margin:4px 0 0">Not affiliated with Google. Independent, open-source. For tracking your own property.</p>
+  <button type="button" class="link" id="server" hidden onclick="TagTrackerApp.changeServer()">接続先を変更</button>
+  <p class="muted small" style="text-align:center;margin:4px 0 0">Google とは提携していない独立したオープンソースアプリです。ご自身の持ち物を探す目的でのみお使いください。</p>
 </form>
 <script>
 if (window.TagTrackerApp) document.getElementById('server').hidden = false;
@@ -30,7 +30,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
     body: JSON.stringify({username: fd.get('username'), password: fd.get('password')})
   });
   if (r.ok) location.href = '/';
-  else err.textContent = (await r.json().catch(() => ({}))).detail || 'Sign in failed';
+  else err.textContent = (await r.json().catch(() => ({}))).detail || 'ログインできませんでした。';
 });
 </script>
 </body>

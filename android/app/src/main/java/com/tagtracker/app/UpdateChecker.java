@@ -5,9 +5,12 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
@@ -15,260 +18,283 @@ import androidx.core.content.FileProvider;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Checks GitHub Releases for a newer APK and installs it in place, so the user can update
- * from inside the app instead of hunting for the download each time.
- *
- * An update installs OVER the existing app (same package + same signing key), so Android keeps
- * all app data — the Google login, license and history survive, and the user does NOT re-login.
- * That only holds while every release is signed with the same key (the CI keystore).
- */
-public class UpdateChecker {
-    private static final String LATEST_API =
-            "https://api.github.com/repos/Shekh-Muhsen/tag-tracker/releases/latest";
-    private static final String ASSET_NAME = "TagTracker.apk";
+/** Japanese fork. Background checks can only notify. Download and install require a tap. */
+public final class UpdateChecker {
+    private static final String REPO = "neco222/tag-tracker.JP";
+    private static final String LAST = "jp_last_update_check";
+    private static final long DAY = 86400000L;
+    private static final AtomicBoolean downloading = new AtomicBoolean();
 
-    /** @param userInitiated true when the user tapped "Check for updates" (so we also report
-     *                        "you're up to date"); false for a quiet background check. */
+    private UpdateChecker() {}
+
+    private static final class Release {
+        final String tag, notes, digest;
+        final long size;
+        final int code;
+
+        Release(JSONObject release) throws Exception {
+            if (release.getBoolean("draft") || release.getBoolean("prerelease"))
+                throw new IOException("正式版ではありません。");
+            tag = release.getString("tag_name");
+            code = ReleaseChecks.code(tag);
+            String body = release.optString("body", "").trim();
+            notes = body.length() <= 2400 ? body : body.substring(0, 2400) + "…";
+            JSONArray assets = release.getJSONArray("assets");
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject asset = assets.getJSONObject(i);
+                if (ReleaseChecks.APK.equals(asset.optString("name"))
+                        && "uploaded".equals(asset.optString("state"))) {
+                    size = asset.getLong("size");
+                    digest = asset.optString("digest");
+                    ReleaseChecks.checkAsset(size, digest);
+                    return;
+                }
+            }
+            throw new IOException("日本語版 APK がありません。");
+        }
+    }
+
     public static void check(Activity activity, boolean userInitiated) {
-        new Thread(() -> {
-            try {
-                JSONObject rel = fetchLatest();
-                String latestTag = rel.optString("tag_name", "");      // e.g. "v3.23"
-                String current = currentVersion(activity);             // e.g. "v3.22" or "3.22"
-                String apkUrl = findApkUrl(rel);
-
-                if (latestTag.isEmpty() || apkUrl == null) {
-                    if (userInitiated) toast(activity, "Couldn't read the latest release.");
-                    return;
-                }
-                if (!isNewer(latestTag, current)) {
-                    if (userInitiated) toast(activity, "You're on the latest version (" + current + ").");
-                    return;
-                }
-                String notes = rel.optString("body", "");
-                activity.runOnUiThread(() -> promptUpdate(activity, latestTag, apkUrl, notes));
-            } catch (Exception e) {
-                if (userInitiated) toast(activity, "Update check failed: " + msg(e));
-            }
-        }).start();
-    }
-
-    /**
-     * The once-a-day automatic check. Safe to call from anywhere (the background poll worker, or
-     * the app opening) on a background thread — it is gated to run at most once every 24 hours, and
-     * only marks itself "done" after it actually reached GitHub, so a day spent offline retries on
-     * the next poll instead of silently skipping.
-     *
-     * If a newer version exists: when the user turned auto-update ON and has already allowed app
-     * installs, it downloads and installs silently; otherwise it posts a notification the user taps
-     * to install (which opens the full "what's new" dialog).
-     */
-    static void checkDaily(Context ctx) {
-        final String KEY = "last_update_check";
-        long now = System.currentTimeMillis();
-        if (now - TagApp.prefs(ctx).getLong(KEY, 0) < 24 * 60 * 60 * 1000L) return;
-        try {
-            JSONObject rel = fetchLatest();
-            String latestTag = rel.optString("tag_name", "");
-            String apkUrl = findApkUrl(rel);
-            if (latestTag.isEmpty() || apkUrl == null) return;  // bad release; retry next time
-            TagApp.prefs(ctx).edit().putLong(KEY, now).apply();  // reached GitHub → count as checked
-            if (!isNewer(latestTag, currentVersion(ctx))) return;
-
-            boolean auto = TagApp.prefs(ctx).getBoolean(TagApp.KEY_AUTO_UPDATE, false);
-            boolean canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
-                    || ctx.getPackageManager().canRequestPackageInstalls();
-            if (auto && canInstall) {
-                installInBackground(ctx, apkUrl);              // silent, user opted in
-            } else {
-                Notify.updateAvailable(ctx, latestTag);        // tap to install
-            }
-        } catch (Exception ignored) {
-            // Offline or rate-limited: timestamp not advanced, so the next poll tries again.
-        }
-    }
-
-    /** Download + launch the installer without any UI (used by the opt-in auto-update path). */
-    private static void installInBackground(Context ctx, String apkUrl) {
-        try {
-            File apk = new File(ctx.getCacheDir(), "TagTracker-update.apk");
-            download(apkUrl, apk);
-            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".files", apk);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(uri, "application/vnd.android.package-archive");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(i);
-        } catch (Exception ignored) {
-            // If the silent install can't start, the user still sees it on the next manual check.
-        }
-    }
-
-    private static JSONObject fetchLatest() throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(LATEST_API).openConnection();
-        c.setRequestProperty("Accept", "application/vnd.github+json");
-        c.setRequestProperty("User-Agent", "TagTracker");
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
-        try {
-            if (c.getResponseCode() != 200) throw new RuntimeException("HTTP " + c.getResponseCode());
-            return new JSONObject(readAll(c.getInputStream()));
-        } finally {
-            c.disconnect();
-        }
-    }
-
-    private static String findApkUrl(JSONObject rel) {
-        JSONArray assets = rel.optJSONArray("assets");
-        if (assets == null) return null;
-        for (int i = 0; i < assets.length(); i++) {
-            JSONObject a = assets.optJSONObject(i);
-            if (a != null && ASSET_NAME.equals(a.optString("name"))) {
-                return a.optString("browser_download_url", null);
-            }
-        }
-        return null;
-    }
-
-    private static void promptUpdate(Activity activity, String tag, String apkUrl, String notes) {
-        String msg = "A new version (" + tag + ") is available.\n\n"
-                + "Updating installs over the current app and keeps everything — your Google login, "
-                + "license and saved history stay, and you will NOT have to sign in again.";
-        if (notes != null && !notes.trim().isEmpty()) {
-            msg += "\n\nWhat's new:\n" + notes.trim();
-        }
-        new AlertDialog.Builder(activity)
-                .setTitle("Update available")
-                .setMessage(msg)
-                .setPositiveButton("Download & install", (d, w) -> ensureCanInstall(activity, apkUrl))
-                .setNegativeButton("Later", null)
-                .show();
-    }
-
-    /** Android 8+ needs the user to allow this app to install apps. Send them to that screen if needed. */
-    private static void ensureCanInstall(Activity activity, String apkUrl) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !activity.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity)
-                    .setTitle("Allow updates")
-                    .setMessage("To install the update, allow Tag Tracker to install apps on the next "
-                            + "screen, then tap Download & install again.")
-                    .setPositiveButton("Open settings", (d, w) -> {
-                        try {
-                            activity.startActivity(new Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + activity.getPackageName())));
-                        } catch (Exception e) {
-                            toast(activity, "Open Settings → Apps → Tag Tracker → Install unknown apps.");
-                        }
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
+        if (!userInitiated) {
+            Context context = activity.getApplicationContext();
+            new Thread(() -> checkDaily(context)).start();
             return;
         }
-        downloadAndInstall(activity, apkUrl);
-    }
-
-    private static void downloadAndInstall(Activity activity, String apkUrl) {
-        toast(activity, "Downloading update…");
         new Thread(() -> {
             try {
-                File apk = new File(activity.getCacheDir(), "TagTracker-update.apk");
-                download(apkUrl, apk);
-                Uri uri = FileProvider.getUriForFile(activity,
-                        activity.getPackageName() + ".files", apk);
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                activity.startActivity(i);
+                Release release = latest();
+                PackageInfo current = installed(activity, 0);
+                activity.runOnUiThread(() -> {
+                    if (!alive(activity)) return;
+                    if (release.code > versionCode(current)) prompt(activity, current.versionName, release);
+                    else toast(activity, "最新の日本語版を使用中です（" + current.versionName + "）。");
+                });
             } catch (Exception e) {
-                toast(activity, "Download failed: " + msg(e));
+                activity.runOnUiThread(() -> toast(activity, "更新を確認できませんでした。しばらくしてからお試しください。"));
             }
-        }).start();
+        }, "jp-update-check").start();
     }
 
-    private static void download(String urlStr, File dest) throws Exception {
-        URL url = new URL(urlStr);
-        HttpURLConnection c = (HttpURLConnection) url.openConnection();
-        c.setInstanceFollowRedirects(true);   // GitHub redirects asset URLs to a CDN host
-        c.setRequestProperty("User-Agent", "TagTracker");
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(60000);
+    /** Called off the UI thread from the existing worker and on app start. */
+    static synchronized void checkDaily(Context ctx) {
+        long now = System.currentTimeMillis();
+        long last = TagApp.prefs(ctx).getLong(LAST, 0L);
+        if (now >= last && now - last < DAY) return;
         try {
-            int code = c.getResponseCode();
-            if (code != 200) throw new RuntimeException("HTTP " + code);
-            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)) {
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            File[] cache = ctx.getCacheDir().listFiles((dir, name) ->
+                    name.startsWith("jp-update-") && name.endsWith(".apk"));
+            if (cache != null) {
+                for (File f : cache) if (now - f.lastModified() >= DAY) f.delete();
             }
+            Release release = latest();
+            if (release.code > versionCode(installed(ctx, 0))) Notify.updateAvailable(ctx, release.tag);
+            TagApp.prefs(ctx).edit().putLong(LAST, now).apply();
+        } catch (Exception ignored) {
+            // A failed check does not advance the timestamp or interrupt Find Hub polling.
+        }
+    }
+
+    private static HttpURLConnection open(URL url) throws IOException {
+        for (int i = 0; i < 5; i++) {
+            ReleaseChecks.checkUrl(url);
+            HttpURLConnection c = (HttpURLConnection) url.openConnection();
+            c.setRequestProperty("User-Agent", "TagTracker-JP");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setUseCaches(false);
+            try {
+                int status = c.getResponseCode();
+                if (status == 200) return c;
+                String next = c.getHeaderField("Location");
+                if (status < 300 || status >= 400 || next == null)
+                    throw new IOException("HTTP " + status);
+                url = new URL(url, next);
+            } catch (IOException e) {
+                c.disconnect();
+                throw e;
+            }
+            c.disconnect();
+        }
+        throw new IOException("リダイレクト回数が多すぎます。");
+    }
+
+    private static Release latest() throws Exception {
+        URL api = new URL("https://api.github.com/repos/" + REPO + "/releases/latest");
+        HttpURLConnection c = open(api);
+        try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            int n;
+            byte[] buf = new byte[8192];
+            while ((n = in.read(buf)) != -1) {
+                if (out.size() + n > 1024 * 1024) throw new IOException("応答が大きすぎます。");
+                out.write(buf, 0, n);
+            }
+            return new Release(new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8)));
         } finally {
             c.disconnect();
         }
     }
 
-    // ---------- version compare ----------
-
-    static String currentVersion(Context a) {
-        try {
-            PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "";
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    /** True if `latest` is a strictly higher version than `current`. Tolerates a leading 'v'. */
-    static boolean isNewer(String latest, String current) {
-        int[] a = parse(latest), b = parse(current);
-        int len = Math.max(a.length, b.length);
-        for (int i = 0; i < len; i++) {
-            int x = i < a.length ? a[i] : 0;
-            int y = i < b.length ? b[i] : 0;
-            if (x != y) return x > y;
-        }
-        return false;
-    }
-
-    private static int[] parse(String v) {
-        if (v == null) return new int[0];
-        v = v.trim();
-        if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
-        String[] parts = v.split("[._-]");
-        int[] out = new int[parts.length];
-        for (int i = 0; i < parts.length; i++) {
-            try {
-                out[i] = Integer.parseInt(parts[i].replaceAll("[^0-9]", ""));
-            } catch (Exception e) {
-                out[i] = 0;
+    private static void prompt(Activity a, String current, Release r) {
+        String message = "インストール済み　" + current + "\n新しいバージョン　" + r.tag
+                + String.format(Locale.JAPAN, "\nサイズ　%.1f MiB", r.size / 1048576.0)
+                + (r.notes.isEmpty() ? "" : "\n\n変更内容\n" + r.notes);
+        AlertDialog dialog = new AlertDialog.Builder(a)
+                .setTitle("日本語版の更新があります")
+                .setMessage(message)
+                .setPositiveButton("ダウンロードして更新", null)
+                .setNegativeButton("あとで", null)
+                .show();
+        // Keep the prompt open when the user visits Android's per-source permission screen.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                new AlertDialog.Builder(a)
+                        .setTitle("アプリのインストールを許可")
+                        .setMessage("設定でこのアプリからのインストールを許可し、戻ってもう一度「ダウンロードして更新」を押してください。")
+                        .setPositiveButton("設定を開く", (d, w) -> {
+                            try {
+                                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + a.getPackageName())));
+                            } catch (RuntimeException e) {
+                                toast(a, "設定の「不明なアプリのインストール」を確認してください。");
+                            }
+                        }).setNegativeButton("キャンセル", null).show();
+                return;
             }
+            dialog.dismiss();
+            download(a, r);
+        });
+    }
+
+    private static void download(Activity a, Release r) {
+        if (!downloading.compareAndSet(false, true)) {
+            toast(a, "更新ファイルをダウンロード中です。");
+            return;
         }
-        return out;
+        AtomicBoolean cancelled = new AtomicBoolean();
+        ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        AlertDialog dialog = new AlertDialog.Builder(a)
+                .setTitle("ダウンロード中")
+                .setMessage("0%")
+                .setView(bar)
+                .setNegativeButton("キャンセル", (d, w) -> cancelled.set(true))
+                .setOnCancelListener(d -> cancelled.set(true))
+                .show();
+        new Thread(() -> {
+            File apk = null;
+            try {
+                apk = File.createTempFile("jp-update-", ".apk", a.getCacheDir());
+                // Construct our own URL. Never use arbitrary fields from release notes as links.
+                URL url = new URL("https://github.com/" + REPO + "/releases/download/" + r.tag
+                        + "/" + ReleaseChecks.APK);
+                HttpURLConnection c = open(url);
+                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+                    int[] last = {-1};
+                    ReleaseChecks.copyVerified(in, out, r.size, r.digest, percent -> {
+                        if (cancelled.get() || !alive(a)) throw new IOException("キャンセルされました。");
+                        if (percent == last[0]) return;
+                        last[0] = percent;
+                        a.runOnUiThread(() -> {
+                            if (!alive(a) || !dialog.isShowing()) return;
+                            bar.setProgress(percent);
+                            dialog.setMessage(percent == 100 ? "署名とバージョンを確認中…" : percent + "%");
+                        });
+                    });
+                } finally {
+                    c.disconnect();
+                }
+                if (!apk.setReadOnly()) throw new IOException("ファイルを保護できませんでした。");
+                verify(a, r, apk);
+                File verified = apk;
+                a.runOnUiThread(() -> {
+                    if (cancelled.get() || !alive(a) || !dialog.isShowing()) {
+                        verified.delete();
+                        return;
+                    }
+                    boolean visible = dialog.getWindow() != null
+                            && dialog.getWindow().getDecorView().hasWindowFocus();
+                    dialog.dismiss();
+                    if (visible) launchInstaller(a, verified);
+                    else new AlertDialog.Builder(a)
+                            .setTitle("更新の準備ができました")
+                            .setMessage(r.tag)
+                            .setPositiveButton("インストール", (d, w) -> launchInstaller(a, verified))
+                            .setNegativeButton("キャンセル", (d, w) -> verified.delete()).show();
+                });
+            } catch (Exception e) {
+                if (apk != null) apk.delete();
+                a.runOnUiThread(() -> {
+                    if (!alive(a)) return;
+                    dialog.dismiss();
+                    if (!cancelled.get()) toast(a, "ダウンロードまたは APK の検証に失敗しました。更新を中止しました。");
+                });
+            } finally {
+                downloading.set(false);
+            }
+        }, "jp-update-download").start();
     }
 
-    // ---------- helpers ----------
-
-    private static String readAll(InputStream in) throws Exception {
-        StringBuilder sb = new StringBuilder();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
-        in.close();
-        return sb.toString();
+    @SuppressWarnings("deprecation")
+    private static void verify(Context ctx, Release r, File apk) throws Exception {
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo current = installed(ctx, flags);
+        PackageInfo next = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+        if (next == null) throw new IOException("APK を読み取れません。");
+        ReleaseChecks.checkIdentity(ctx.getPackageName(), next.packageName, r.tag, next.versionName,
+                versionCode(current), versionCode(next), signer(current), signer(next));
     }
 
-    private static void toast(Activity a, String m) {
-        a.runOnUiThread(() -> Toast.makeText(a, m, Toast.LENGTH_LONG).show());
+    @SuppressWarnings("deprecation")
+    private static byte[] signer(PackageInfo pi) {
+        Signature[] signatures;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (pi.signingInfo == null) return null;
+            signatures = pi.signingInfo.getApkContentsSigners();
+        } else {
+            signatures = pi.signatures;
+        }
+        return signatures != null && signatures.length == 1 ? signatures[0].toByteArray() : null;
     }
 
-    private static String msg(Exception e) {
-        return e.getMessage() != null ? e.getMessage() : e.toString();
+    @SuppressWarnings("deprecation")
+    private static long versionCode(PackageInfo pi) {
+        return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+    }
+
+    private static PackageInfo installed(Context ctx, int flags) throws PackageManager.NameNotFoundException {
+        return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), flags);
+    }
+
+    private static void launchInstaller(Activity a, File file) {
+        try {
+            Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".files", file);
+            a.startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (RuntimeException e) {
+            file.delete();
+            toast(a, "インストーラーを開けませんでした。端末のインストール設定を確認してください。");
+        }
+    }
+
+    private static boolean alive(Activity a) {
+        return !a.isDestroyed() && !a.isFinishing();
+    }
+
+    private static void toast(Activity a, String message) {
+        if (alive(a)) Toast.makeText(a, message, Toast.LENGTH_LONG).show();
     }
 }

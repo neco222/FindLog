@@ -55,17 +55,17 @@ public class LicenseActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        big(pro ? "✅ Pro is active" : "Free version");
-        note(pro ? "All features are unlocked on this phone. Thank you!"
-                : "FREE: 1 tag on 1 device, last 24 hours of history.\n\n"
-                + "For 2+ tags and UNLIMITED-day tracking, contact the developer for a key.");
+        big(pro ? "✅ Pro 版を利用中です" : "無料版");
+        note(pro ? "この端末ではすべての機能が使えます。ご利用ありがとうございます。"
+                : "無料版では端末 1 台でタグ 1 個を追跡でき、直近 24 時間の履歴を確認できます。\n\n"
+                + "複数のタグを追跡したり、期間を制限せずに履歴を確認したりするには、開発者にキーをお申し込みください。");
 
-        head("A key unlocks");
-        note("• Track multiple tags\n• Unlimited history (day → year) & trip replay\n"
-                + "• CSV / GPX export\n• Theft / guard movement alerts\n• Google Drive auto-sync");
+        head("Pro 版の機能");
+        note("• 複数のタグを追跡\n• 期間制限のない履歴表示と移動経路の再生\n"
+                + "• CSV／GPX 形式での書き出し\n• 盗難・移動アラート\n• Google ドライブとの自動同期");
 
-        head("Your Device ID");
-        note("A Pro key is tied to THIS phone. Send this ID when you request a key:");
+        head("この端末の ID");
+        note("Pro キーはこの端末専用です。キーを申し込む際は以下の ID をお送りください。");
         final TextView idv = new TextView(this);
         idv.setText(deviceId);
         idv.setTextIsSelectable(true);
@@ -76,34 +76,34 @@ public class LicenseActivity extends Activity {
         g.setColor(0x1A64748B);
         idv.setBackground(g);
         root.addView(idv);
-        button("Copy Device ID", v -> {
+        button("端末 ID をコピー", v -> {
             ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText("Device ID", deviceId));
-            toast("Device ID copied");
+                    .setPrimaryClip(ClipData.newPlainText("端末 ID", deviceId));
+            toast("端末 ID をコピーしました");
         });
 
         if (!pro) {
-            head("Contact developer for a key");
-            button("✉ Contact developer by Email", v -> requestByEmail());
-            button("💬 Contact by SMS / WhatsApp / other", v -> requestByShare());
-            note("Send your Device ID (above). You'll receive a key – paste it below to unlock this phone.");
+            head("開発者にキーを申し込む");
+            button("✉ メールで申し込む", v -> requestByEmail());
+            button("💬 SMS・WhatsApp などで申し込む", v -> requestByShare());
+            note("上記の端末 ID を送ってください。キーが届いたら、下の欄に貼り付けてこの端末で Pro 版を有効にします。");
 
-            head("Enter your Pro key");
+            head("Pro キーの入力");
             final EditText key = new EditText(this);
-            key.setHint("Paste license key");
+            key.setHint("ライセンスキーを貼り付け");
             key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             root.addView(key);
-            button("Unlock Pro", v -> unlock(key.getText().toString()));
-            if (reason != null && !reason.isEmpty()) note("Note: " + reason);
+            button("Pro 版を有効にする", v -> unlock(key.getText().toString()));
+            if (reason != null && !reason.isEmpty()) note("注記　" + reason);
         } else {
-            button("Remove license from this phone", v -> {
+            button("この端末からライセンスを削除", v -> {
                 TagApp.py(this).callAttr("clear_license");
-                toast("License removed");
+                toast("ライセンスを削除しました");
                 render();
             });
         }
 
-        note("\nOpen-source (GPL-3.0). Contact: " + CONTACT_EMAIL);
+        note("\nオープンソース（GPL-3.0）\nお問い合わせ先　" + CONTACT_EMAIL);
     }
 
     private String emailBody() {
@@ -116,9 +116,9 @@ public class LicenseActivity extends Activity {
         i.putExtra(Intent.EXTRA_SUBJECT, "Tag Tracker Pro key request");
         i.putExtra(Intent.EXTRA_TEXT, emailBody());
         try {
-            startActivity(Intent.createChooser(i, "Request Pro key by email"));
+            startActivity(Intent.createChooser(i, "メールで Pro キーを申し込む"));
         } catch (Exception e) {
-            toast("No email app found. Email " + CONTACT_EMAIL + " with your Device ID.");
+            toast("メールアプリが見つかりません。宛先 " + CONTACT_EMAIL + " に端末 ID を送ってください。");
         }
     }
 
@@ -128,15 +128,15 @@ public class LicenseActivity extends Activity {
         i.putExtra(Intent.EXTRA_TEXT, "Tag Tracker Pro key request. My Device ID: " + deviceId
                 + " (send to " + CONTACT_EMAIL + ")");
         try {
-            startActivity(Intent.createChooser(i, "Request Pro key via SMS / WhatsApp / other"));
+            startActivity(Intent.createChooser(i, "SMS・WhatsApp などで Pro キーを申し込む"));
         } catch (Exception e) {
-            toast("Send your Device ID to " + CONTACT_EMAIL);
+            toast("端末 ID の送付先　" + CONTACT_EMAIL);
         }
     }
 
     private void unlock(String key) {
         if (key == null || key.trim().isEmpty()) {
-            toast("Paste your key first");
+            toast("先にキーを貼り付けてください");
             return;
         }
         new Thread(() -> {
@@ -144,14 +144,14 @@ public class LicenseActivity extends Activity {
                 JSONObject r = new JSONObject(TagApp.py(this).callAttr("set_license", key.trim(), deviceId).toString());
                 runOnUiThread(() -> {
                     if (r.optBoolean("licensed")) {
-                        toast("Pro unlocked – thank you!");
+                        toast("Pro 版を有効にしました。ご利用ありがとうございます。");
                     } else {
-                        toast("Key not valid: " + r.optString("reason", "unknown"));
+                        toast("キーが無効です。理由　" + r.optString("reason", "不明"));
                     }
                     render();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> toast("Error: " + e.getMessage()));
+                runOnUiThread(() -> toast("エラー　" + e.getMessage()));
             }
         }).start();
     }

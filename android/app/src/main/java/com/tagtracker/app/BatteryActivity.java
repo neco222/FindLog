@@ -22,7 +22,7 @@ public class BatteryActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitle("Battery & activity");
+        setTitle("バッテリーと動作状況");
         ScrollView sc = new ScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -46,12 +46,12 @@ public class BatteryActivity extends Activity {
 
     private void render(String json) {
         root.removeAllViews();
-        title("Very low battery use");
-        note("Tag Tracker is built to sip battery:\n"
-                + "• It uses NO GPS and NO location permission (positions come from Google's network).\n"
-                + "• It wakes only briefly every " + TagApp.intervalMinutes(this) + " minutes, then sleeps.\n"
-                + "• It closes its network connection between checks.\n"
-                + "• Android (WorkManager) batches the checks at efficient moments.");
+        title("バッテリー消費を抑える仕組み");
+        note("Tag Tracker は次の方法で消費電力を抑えます。\n"
+                + "• Google のネットワークから位置情報を取得するため、スマホの GPS や位置情報の権限は使いません。\n"
+                + "• " + TagApp.intervalMinutes(this) + " 分ごとに短時間だけ動作し、また休止します。\n"
+                + "• 確認が終わるたびにネットワーク接続を閉じます。\n"
+                + "• Android の WorkManager が効率のよいタイミングで確認処理をまとめて実行します。");
 
         int checksToday = 0, avgMs = 0;
         double activeSec = 0;
@@ -66,25 +66,25 @@ public class BatteryActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        heading("Today");
-        info("Checks today: " + checksToday);
-        info("Total active time today: ~" + activeSec + " seconds  (the rest of the day it's asleep)");
-        info("Average per check: ~" + (avgMs / 1000.0) + " s");
+        heading("直近 24 時間");
+        info("確認回数　" + checksToday);
+        info("合計動作時間　約 " + activeSec + " 秒（それ以外は休止）");
+        info("1 回あたりの平均　約 " + (avgMs / 1000.0) + " 秒");
 
-        button("Open Android battery settings for this app", v -> openBatterySettings());
+        button("このアプリのバッテリー設定を開く", v -> openBatterySettings());
 
-        heading("Recent checks");
+        heading("最近の確認履歴");
         if (checks.length() == 0) {
-            note("No checks logged yet. They appear here after the app runs in the background.");
+            note("確認履歴はまだありません。アプリがバックグラウンドで動作すると、ここに履歴が表示されます。");
         }
         for (int i = 0; i < checks.length(); i++) {
             JSONObject c = checks.optJSONObject(i);
             if (c == null) continue;
             long ts = c.optLong("ts") * 1000L;
-            String when = DateFormat.format("MMM d, h:mm a", ts).toString();
-            String line = when + "  ·  " + (c.optInt("ms") / 1000.0) + "s"
-                    + (c.optInt("added") > 0 ? "  ·  +" + c.optInt("added") + " new" : "")
-                    + (c.optBoolean("ok", true) ? "" : "  ·  (failed)");
+            String when = DateFormat.format("M月d日 HH:mm", ts).toString();
+            String line = when + "  ·  " + (c.optInt("ms") / 1000.0) + "秒"
+                    + (c.optInt("added") > 0 ? "  ·  +" + c.optInt("added") + " 件追加" : "")
+                    + (c.optBoolean("ok", true) ? "" : "  ·  （失敗）");
             info(line);
         }
     }

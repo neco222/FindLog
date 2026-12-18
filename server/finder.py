@@ -91,7 +91,7 @@ def sign_in_with_oauth_token(oauth_token: str) -> str:
     if "Token" not in resp:
         # 'BadAuthentication' here usually means the oauth_token was read before sign-in
         # finished; the caller ignores it and retries with the final token.
-        raise RuntimeError(f"Google sign-in failed: {resp.get('Error', resp)}")
+        raise RuntimeError(f"Google へのログインに失敗しました。詳細\u3000{resp.get('Error', resp)}")
     set_cached_value("aas_token", resp["Token"])
     if "Email" in resp:
         set_cached_value("username", resp["Email"])
@@ -109,7 +109,7 @@ def import_secrets_file(src_path: str) -> dict:
     with open(src_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not data.get("aas_token"):
-        raise RuntimeError("This file isn't a valid Google login file (no account token found).")
+        raise RuntimeError("Google のログインファイルが無効です。アカウントのトークンが見つかりません。")
     GOOGLE_SECRETS_PATH.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src_path, GOOGLE_SECRETS_PATH)
     return auth_state()
@@ -211,17 +211,14 @@ def locate(canonic_id: str, timeout: float = 90) -> list[dict]:
                 _t.sleep(2 * (attempt + 1))
         t_req = _clock() - t_req
         if last_err is not None:
-            raise RuntimeError("Network problem reaching Google (check internet): %s" % last_err)
+            raise RuntimeError("Google に接続できません。インターネット接続を確認してください。詳細　%s" % last_err)
         if not slot["event"].wait(timeout):
             # Report which stage the time went to, so a failure is diagnosable instead of blank.
             # The request reached Google (t_req returned); only Google's push back didn't arrive,
             # which means the data likely exists (Find Hub can show it) — it's the FCM channel.
             raise TimeoutError(
-                "Google's reply didn't arrive in %ds. The request reached Google fine "
-                "(connect %.1fs%s, send %.1fs) — only the pushed-back location was late, which is "
-                "an FCM/network delay, not a missing location. It can still show in Find Hub. "
-                "Tap Locate now again; the connection is now warm and usually answers." % (
-                    int(timeout), t_reg, " – reconnected" if cold_start else "", t_req))
+                "Google から %d 秒以内に応答が届きませんでした。リクエストは送信済みです（接続 %.1f 秒%s、送信 %.1f 秒）。FCM またはネットワークの遅延で位置情報の通知が遅れています。Find Hub では表示される場合があります。もう一度、現在地を確認してください。" % (
+                    int(timeout), t_reg, "・再接続" if cold_start else "", t_req))
     finally:
         with _dispatch_lock:
             _pending.pop(request_uuid, None)
@@ -265,8 +262,7 @@ def _decrypt(device_update) -> list[dict]:
         identity_key = retrieve_identity_key(registration)
     except SystemExit:
         raise RuntimeError(
-            "Could not decrypt this tag's key. If you reset Find Hub end-to-end encryption, "
-            "delete data/google_secrets.json and run the Google login setup again."
+            "タグの鍵を復号できませんでした。Find Hub のエンドツーエンド暗号化をリセットした場合は、data/google_secrets.json を削除し、もう一度 Google へのログインを設定してください。"
         )
     is_mcu = is_mcu_tracker(registration)
     reports = device_update.deviceMetadata.information.locationInformation.reports.recentLocationAndNetworkLocations

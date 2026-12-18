@@ -14,7 +14,7 @@ def poll_once() -> int:
     total = 0
     if not GOOGLE_SECRETS_PATH.exists() or not finder.is_connected():
         # Without this the library would try to open Chrome for sign-in on every poll.
-        status["last_error"] = "Google account not connected yet (run the Google sign-in step)"
+        status["last_error"] = "Google アカウントが未接続です。Google にログインしてください。"
         status["last_run"] = int(time.time())
         return 0
     status["running"] = True

@@ -172,7 +172,7 @@ def battery_log() -> str:
         "checks_today": len(day),
         "avg_ms": avg_ms,
         "active_seconds_today": active_s_day,  # total CPU time spent checking today
-        "interval_note": "No GPS. Each check wakes for a few seconds, then sleeps.",
+        "interval_note": "GPS は使用しません。確認のたびに数秒間だけ動作し、休止します。",
     })
 
 
@@ -282,7 +282,7 @@ def drive_status_json() -> str:
         "folder": "TagTracker / history",
         "last_sync": int(s.get("drive_default_last") or 0),
         "locations": total,
-        "scope": "full history" if pro else "last 1 day (free)",
+        "scope": "全期間の履歴" if pro else "直近 24 時間の履歴（無料版）",
         "error": s.get("drive_default_error") or None,
     })
 
@@ -293,7 +293,7 @@ def drive_verify_json() -> str:
     auto-run. This is how the user confirms the data truly reached Drive."""
     from server import drive_sync, finder
     if not finder.auth_state()["signed_in"]:
-        return json.dumps({"ok": False, "error": "Not signed in to Google yet."})
+        return json.dumps({"ok": False, "error": "Google にログインしていません。"})
     try:
         client = drive_sync.DriveClient(drive_sync.token_from_login())
         folder = client.history_folder()
@@ -318,9 +318,9 @@ def locate_now(device_id: str) -> int:
     from server import db, finder
     st = finder.auth_state()
     if not st["signed_in"]:
-        raise RuntimeError("Not signed in yet. Do step 1 in Setup.")
+        raise RuntimeError("ログインしていません。設定の手順 1 でログインしてください。")
     if not st["unlocked"]:
-        raise RuntimeError("Encryption is locked. Do step 2 (Unlock encryption keys) in Setup to see locations.")
+        raise RuntimeError("位置情報を表示するには、設定の手順 2 で暗号鍵のロックを解除してください。")
     added = db.insert_locations(device_id, finder.locate(device_id))
     return added
 
@@ -328,7 +328,7 @@ def locate_now(device_id: str) -> int:
 def play_sound(device_id: str):
     from server import finder
     if not finder.auth_state()["signed_in"]:
-        raise RuntimeError("Not signed in yet.")
+        raise RuntimeError("ログインしていません。")
     finder.play_sound(device_id, True)
 
 
@@ -356,18 +356,16 @@ def drive_default_upload() -> str:
     from server import db, drive_sync, finder
     from server.config import DATA_DIR
     if not finder.auth_state()["signed_in"]:
-        raise RuntimeError("Not signed in to Google yet. Do Setup → Sign in first.")
+        raise RuntimeError("Google にログインしていません。先に設定画面からログインしてください。")
     try:
         token = drive_sync.token_from_login()
     except Exception as e:
-        raise RuntimeError("Couldn't get Google Drive access from the sign-in. Use the CUSTOM Drive file "
-                           "option in Setup instead (it's reliable). Details: " + str(e))
+        raise RuntimeError("ログイン時に Google ドライブのアクセス権を取得できませんでした。設定画面からドライブのファイルを手動で指定してください。詳細　" + str(e))
     client = drive_sync.DriveClient(token)
     try:
         folder = client.history_folder()
     except Exception as e:
-        raise RuntimeError("Google Drive rejected access (the unofficial login may not grant Drive). "
-                           "Use the CUSTOM Drive file option in Setup instead. Details: " + str(e))
+        raise RuntimeError("Google ドライブへのアクセスが拒否されました。非公式のログイン方法ではアクセスできない場合があります。設定画面からドライブのファイルを手動で指定してください。詳細　" + str(e))
 
     # Free tier: back up only the last 1 day, as one small file. Pro: full chunked history.
     if not license_state()["licensed"]:
@@ -376,7 +374,7 @@ def drive_default_upload() -> str:
         db.export_csv(tmp, None, floor, 2 ** 40, gz=True)
         client.upload(tmp, "recent-1day.csv.gz", folder, content_type="application/gzip")
         _save_status(drive_default_last=int(time.time()), drive_default_error=None)
-        return "synced last 1 day (free)"
+        return "直近 24 時間の履歴を同期しました（無料版）"
 
     total = db.location_count()
     nchunks = max(1, (total + CHUNK_ROWS - 1) // CHUNK_ROWS)
@@ -392,7 +390,7 @@ def drive_default_upload() -> str:
         manifest[str(i)] = rows
         changed += 1
     _save_status(drive_chunks=manifest, drive_default_last=int(time.time()), drive_default_error=None)
-    return f"synced {changed} chunk(s)"
+    return f'分割ファイル {changed} 件を同期しました'
 
 
 def drive_default_restore() -> int:

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,64 +15,64 @@
 <aside id="panel">
   <div class="panel-head">
     <div class="brand"><span class="dot"></span> Tag Tracker</div>
-    <span id="sync" class="sync-badge off" title="Google Drive sync">Drive</span>
-    <button id="pro" class="sync-badge off" hidden title="Unlock Pro">🔒 Free</button>
-    <button id="toggle" class="icon" title="Hide panel">▾</button>
+    <span id="sync" class="sync-badge off" title="Google ドライブとの同期">ドライブ</span>
+    <button id="pro" class="sync-badge off" hidden title="Pro 版を有効にする">🔒 無料版</button>
+    <button id="toggle" class="icon" title="パネルを閉じる">▾</button>
   </div>
 
   <div class="panel-body">
-    <label class="field">Tag
+    <label class="field">タグ
       <select id="device"></select>
     </label>
     <div id="latest" class="latest"></div>
-    <button id="park" class="park">🅿️ Park &amp; guard</button>
+    <button id="park" class="park">🅿️ ガードモードをオン</button>
     <div class="row">
-      <button id="locate" class="primary">📍 Locate now</button>
-      <button id="ring">🔔 Ring</button>
-      <button id="share">↗ Share</button>
+      <button id="locate" class="primary">📍 今すぐ探す</button>
+      <button id="ring">🔔 鳴らす</button>
+      <button id="share">↗ 共有</button>
     </div>
 
-    <div class="field">History
+    <div class="field">移動履歴
       <div class="chips" id="ranges">
-        <button data-h="today">Today</button>
-        <button data-h="24">24 h</button>
-        <button data-h="48">2 days</button>
-        <button data-h="168" class="on">7 days</button>
-        <button data-h="720">30 days</button>
-        <button data-h="2160">90 days</button>
-        <button data-h="8760">1 year</button>
-        <button data-h="custom">Custom</button>
+        <button data-h="today">今日</button>
+        <button data-h="24">24時間</button>
+        <button data-h="48">2日間</button>
+        <button data-h="168" class="on">7日間</button>
+        <button data-h="720">30日間</button>
+        <button data-h="2160">90日間</button>
+        <button data-h="8760">1年間</button>
+        <button data-h="custom">期間指定</button>
       </div>
     </div>
     <div id="custom" class="custom" hidden>
-      <label>From<input type="datetime-local" id="from"></label>
-      <label>To<input type="datetime-local" id="to"></label>
-      <button id="applyCustom">Show</button>
+      <label>開始日時<input type="datetime-local" id="from"></label>
+      <label>終了日時<input type="datetime-local" id="to"></label>
+      <button id="applyCustom">表示</button>
     </div>
 
     <div class="stats" id="stats"></div>
 
-    <div class="field">Playback
+    <div class="field">移動経路の再生
       <div class="playback">
-        <button id="play" class="icon" title="Play">▶</button>
+        <button id="play" class="icon" title="再生">▶</button>
         <input type="range" id="scrub" min="0" max="0" value="0">
       </div>
       <div class="muted small" id="scrubLabel">&nbsp;</div>
     </div>
 
-    <label class="check"><input type="checkbox" id="showPoints" checked> Show individual points</label>
-    <label class="check"><input type="checkbox" id="autoRefresh" checked> Auto-refresh every minute</label>
+    <label class="check"><input type="checkbox" id="showPoints" checked> 検出地点を表示</label>
+    <label class="check"><input type="checkbox" id="autoRefresh" checked> 1 分ごとに表示を自動更新</label>
 
     <div class="row">
-      <button id="pollNow">Check now</button>
+      <button id="pollNow">今すぐ確認</button>
       <button id="csv">CSV</button>
       <button id="gpx">GPX</button>
     </div>
     <div class="muted small" id="pollStatus"></div>
     <div class="row foot">
-      <button id="rename" class="link">Rename tag</button>
-      <button id="server" class="link" hidden>Change server</button>
-      <button id="logout" class="link">Sign out</button>
+      <button id="rename" class="link">タグ名を変更</button>
+      <button id="server" class="link" hidden>接続先を変更</button>
+      <button id="logout" class="link">ログアウト</button>
     </div>
   </div>
 </aside>

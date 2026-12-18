@@ -6,24 +6,33 @@
   };
 
   const map = L.map('map', { preferCanvas: true, zoomControl: false }).setView([20, 0], 2);
-  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.control.zoom({ zoomInTitle: '拡大', zoomOutTitle: '縮小', position: 'topright' }).addTo(map);
 
   const gsub = { subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], maxZoom: 21, attribution: '&copy; Google' };
   const bases = {
     'OpenStreetMap': { layer: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }), imagery: false },
-    'Google Streets': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', gsub), imagery: false },
-    'Google Satellite': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', gsub), imagery: true },
-    'Google Hybrid': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', gsub), imagery: true },
-    'Satellite (Esri)': { layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar' }), imagery: true },
+    'Google マップ': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', gsub), imagery: false },
+    'Google 航空写真': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', gsub), imagery: true },
+    'Google 航空写真＋地図': { layer: L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', gsub), imagery: true },
+    '航空写真（Esri）': { layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar' }), imagery: true },
   };
   const applyImagery = (name) => document.body.classList.toggle('imagery', !!bases[name]?.imagery);
-  const saved = store.get('layer');
+  const savedLayer = store.get('layer');
+  const saved = ({
+    'Google Streets': 'Google マップ', 'Google Satellite': 'Google 航空写真',
+    'Google Hybrid': 'Google 航空写真＋地図', 'Satellite (Esri)': '航空写真（Esri）'
+  })[savedLayer] || savedLayer;
   const startName = bases[saved] ? saved : 'OpenStreetMap';
   bases[startName].layer.addTo(map);
   applyImagery(startName);
   const control = {};
   Object.entries(bases).forEach(([name, b]) => { control[name] = b.layer; });
-  L.control.layers(control, null, { position: 'topright' }).addTo(map);
+  const layerSwitch = L.control.layers(control, null, { position: 'topright' }).addTo(map);
+  const switchButton = layerSwitch.getContainer().querySelector('.leaflet-control-layers-toggle');
+  if (switchButton) {
+    switchButton.title = '地図の種類';
+    switchButton.setAttribute('aria-label', switchButton.title);
+  }
   map.on('baselayerchange', (e) => { applyImagery(e.name); store.set('layer', e.name); });
 
   // "Center on tag" control
@@ -31,7 +40,7 @@
     options: { position: 'topright' },
     onAdd() {
       const b = L.DomUtil.create('button', 'leaflet-bar recenter-btn');
-      b.innerHTML = '◎'; b.title = 'Center on tag';
+      b.innerHTML = '◎'; b.title = 'タグを地図の中心に表示';
       L.DomEvent.on(b, 'click', (ev) => {
         L.DomEvent.stop(ev);
         const d = devices.find((x) => x.id === deviceId);
@@ -51,7 +60,7 @@
 
   async function api(path, opts = {}) {
     const r = await fetch(path, { credentials: 'same-origin', ...opts });
-    if (r.status === 401) { location.href = '/login'; throw new Error('logged out'); }
+    if (r.status === 401) { location.href = '/login'; throw new Error('ログアウトしました。'); }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
     return r.json();
   }
@@ -70,13 +79,13 @@
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
   };
 
-  const fmt = (ts) => new Date(ts * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const fmt = (ts) => new Date(ts * 1000).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
   function ago(ts) {
     const s = Date.now() / 1000 - ts;
-    if (s < 90) return 'just now';
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-    return `${Math.round(s / 86400)} days ago`;
+    if (s < 90) return 'たった今';
+    if (s < 3600) return `${Math.round(s / 60)} 分前`;
+    if (s < 86400) return `${Math.round(s / 3600)} 時間前`;
+    return `${Math.round(s / 86400)} 日前`;
   }
   function km(a, b) {
     const R = 6371, r = Math.PI / 180;
@@ -92,7 +101,7 @@
     const k = lat.toFixed(4) + ',' + lon.toFixed(4);
     if (addrCache[k] !== undefined) return addrCache[k];
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&lat=${lat}&lon=${lon}`,
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ja&zoom=16&lat=${lat}&lon=${lon}`,
         { headers: { 'Accept': 'application/json' } });
       const j = await r.json();
       const a = j && j.display_name ? j.display_name.split(',').slice(0, 3).join(',').trim() : '';
@@ -113,15 +122,15 @@
     devices = res.devices;
     const sel = $('device');
     sel.innerHTML = devices.length ? devices.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')
-      : '<option value="">No tags yet – waiting for first check</option>';
+      : '<option value="">タグの初回確認を待っています</option>';
     if (!devices.find((d) => d.id === deviceId)) deviceId = devices[0]?.id || null;
     if (deviceId) sel.value = deviceId;
     renderLatest();
     const p = res.poller;
-    $('pollStatus').textContent = !p.enabled ? 'Automatic checking is off on this server.'
-      : p.running ? 'Checking Google for new locations…'
-      : p.last_error ? `Last check failed: ${p.last_error}`
-      : p.last_run ? `Last checked ${ago(p.last_run)} · every ${p.interval_minutes} min` : 'Starting…';
+    $('pollStatus').textContent = !p.enabled ? 'このサーバーでは自動確認がオフです。'
+      : p.running ? 'Google で新しい位置情報を確認中…'
+      : p.last_error ? `前回の確認に失敗しました。 ${p.last_error}`
+      : p.last_run ? `前回の確認 ${ago(p.last_run)} ・確認間隔 ${p.interval_minutes} 分` : '起動中…';
     renderSync(res.backup);
     renderPark(res.guard);
     renderLicense(res.license);
@@ -130,7 +139,7 @@
   let licensed = true;
   function openLicense() {
     if (NATIVE && NATIVE.openLicense) NATIVE.openLicense();
-    else alert('Free: 1 tag, last 24h. For 2+ tags and unlimited-day history, contact the developer for a key (meshkat4u@gmail.com).');
+    else alert('無料版ではタグ 1 個の直近 24 時間の履歴を確認できます。複数のタグや期間制限のない履歴を利用するには、開発者（meshkat4u@gmail.com）にキーをお申し込みください。');
   }
   function renderLicense(lic) {
     // Server (no license field) = full features. Only the phone app gates.
@@ -138,7 +147,7 @@
     const el = $('pro');
     if (!el) return;
     el.hidden = licensed;
-    if (!licensed) { el.textContent = '🔒 Free — Upgrade'; el.onclick = openLicense; }
+    if (!licensed) { el.textContent = '🔒 無料版'; el.onclick = openLicense; }
     // lock history ranges beyond the free window
     document.querySelectorAll('#ranges button').forEach((b) => {
       const free = b.dataset.h === 'today' || b.dataset.h === '24';
@@ -153,24 +162,24 @@
     if (!el) return;
     el.classList.toggle('armed', parked);
     el.classList.toggle('riding', !parked);
-    el.textContent = parked ? '🔒 Parked & guarded — tap when you ride' : '🅿️ Park & guard';
+    el.textContent = parked ? '🔒 ガード中・タップして解除' : '🅿️ ガードモードをオン';
   }
   function renderSync(b) {
     const el = $('sync');
     if (!el) return;
     el.classList.remove('ok', 'busy', 'err', 'off');
     if (!b || !b.enabled) {
-      el.classList.add('off'); el.textContent = 'Drive off';
-      el.title = 'Google Drive sync is off. Turn it on in setup.';
+      el.classList.add('off'); el.textContent = '同期オフ';
+      el.title = 'Google ドライブとの同期はオフです。設定からオンにできます。';
     } else if (b.last_error) {
-      el.classList.add('busy'); el.textContent = 'Saved · sync pending';
-      el.title = 'Your locations ARE saved on the phone. Drive sync will retry automatically. (' + b.last_error + ')';
+      el.classList.add('busy'); el.textContent = '保存済み・同期待ち';
+      el.title = '位置情報は端末に保存済みです。Google ドライブへの同期は自動で再試行します。 (' + b.last_error + ')';
     } else if (b.last_run) {
-      el.classList.add('ok'); el.textContent = 'Synced';
-      el.title = `Backed up to Google Drive ${ago(b.last_run)}` + (b.mode ? ` (${b.mode})` : '');
+      el.classList.add('ok'); el.textContent = '同期済み';
+      el.title = `Google ドライブに保存済み・ ${ago(b.last_run)}` + (b.mode ? ` (${b.mode})` : '');
     } else {
-      el.classList.add('off'); el.textContent = 'Drive ready';
-      el.title = 'Google Drive is set up. It uploads once there are locations to back up.';
+      el.classList.add('off'); el.textContent = '同期準備完了';
+      el.title = 'Google ドライブの設定が完了しました。位置情報を取得するとバックアップが始まります。';
     }
   }
 
@@ -178,27 +187,27 @@
     const d = devices.find((x) => x.id === deviceId);
     const el = $('latest');
     layers.live.clearLayers();
-    if (!d) { el.innerHTML = '<span class="muted">No tag selected.</span>'; return; }
+    if (!d) { el.innerHTML = '<span class="muted">タグが選択されていません。</span>'; return; }
     if (d.last_ts == null) {
-      el.innerHTML = `<b>${esc(d.name)}</b><br><span class="muted">No locations stored yet.</span>`
+      el.innerHTML = `<b>${esc(d.name)}</b><br><span class="muted">位置情報はまだ保存されていません。</span>`
         + (d.last_error ? `<br><span class="error">${esc(d.last_error)}</span>` : '');
       return;
     }
-    el.innerHTML = `<b>${esc(d.name)}</b><br>Last seen at ${fmt(d.last_ts)} <span class="muted">(${ago(d.last_ts)})</span><br>`
-      + `<span id="addr" class="muted">📍 finding address…</span><br>`
-      + `<span class="muted">${d.point_count.toLocaleString()} locations stored in total</span>`
+    el.innerHTML = `<b>${esc(d.name)}</b><br>最終検出 ${fmt(d.last_ts)} <span class="muted">(${ago(d.last_ts)})</span><br>`
+      + `<span id="addr" class="muted">📍 住所を取得中…</span><br>`
+      + `<span class="muted">${d.point_count.toLocaleString()} 件の位置情報を保存済み</span>`
       + (d.last_error ? `<br><span class="error small">${esc(d.last_error)}</span>` : '');
     el.innerHTML += `<br><a id="dir" target="_blank" rel="noopener" class="dirlink"`
-      + ` href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">🧭 Get directions</a>`;
+      + ` href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">🧭 ここまでの経路を検索</a>`;
     addressFor(d.last_lat, d.last_lon).then((a) => {
       const ae = $('addr'); if (ae) ae.textContent = a ? '📍 ' + a : `📍 ${d.last_lat.toFixed(5)}, ${d.last_lon.toFixed(5)}`;
     });
     const ll = [d.last_lat, d.last_lon];
     if (d.last_accuracy) L.circle(ll, { radius: d.last_accuracy, color: d.color, weight: 1, fillOpacity: 0.12 }).addTo(layers.live);
     L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: d.color, fillOpacity: 1 })
-      .bindPopup(`<div class="popup"><b>${esc(d.name)} – latest</b>${fmt(d.last_ts)}<br>`
-        + `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${d.last_lat},${d.last_lon}">Open in Maps</a>`
-        + ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">Directions</a></div>`)
+      .bindPopup(`<div class="popup"><b>${esc(d.name)} の最新位置</b>${fmt(d.last_ts)}<br>`
+        + `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${d.last_lat},${d.last_lon}">マップで開く</a>`
+        + ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">経路を検索</a></div>`)
       .addTo(layers.live);
   }
 
@@ -217,7 +226,7 @@
       points.forEach((p, i) => {
         L.circleMarker([p.lat, p.lon], { radius: 4, color, weight: 1, fillColor: i === 0 ? '#16a34a' : '#fff', fillOpacity: 1 })
           .bindPopup(`<div class="popup"><b>${fmt(p.ts)}</b>${p.accuracy ? `± ${Math.round(p.accuracy)} m<br>` : ''}`
-            + `${p.is_own_report ? 'Reported by your own phone' : 'Reported by Find Hub network'}<br>`
+            + `${p.is_own_report ? 'お使いのスマートフォンで検出' : 'Find Hub ネットワークで検出'}<br>`
             + `<span class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span></div>`)
           .addTo(layers.points);
       });
@@ -241,9 +250,9 @@
     const span = points.length ? points[points.length - 1].ts - points[0].ts : 0;
     const days = span / 86400;
     $('stats').innerHTML = [
-      [points.length.toLocaleString(), 'locations'],
-      [dist < 10 ? dist.toFixed(2) : Math.round(dist).toLocaleString(), 'km travelled'],
-      [days >= 1 ? `${days.toFixed(days < 10 ? 1 : 0)} d` : `${Math.round(span / 3600)} h`, 'time span'],
+      [points.length.toLocaleString(), '検出地点数'],
+      [dist < 10 ? dist.toFixed(2) : Math.round(dist).toLocaleString(), '移動距離 (km)'],
+      [days >= 1 ? `${days.toFixed(days < 10 ? 1 : 0)} 日` : `${Math.round(span / 3600)} 時間`, '記録期間'],
     ].map(([v, k]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
   }
 
@@ -292,7 +301,7 @@
   });
   $('applyCustom').addEventListener('click', () => {
     const s = new Date($('from').value), en = new Date($('to').value);
-    if (isNaN(s) || isNaN(en) || s >= en) return alert('Pick a valid date range.');
+    if (isNaN(s) || isNaN(en) || s >= en) return alert('開始日時を終了日時より前に設定してください。');
     range = { h: 'custom', start: Math.floor(s / 1000), end: Math.floor(en / 1000) };
     fitted = false; loadHistory().catch(alert);
   });
@@ -305,7 +314,7 @@
   $('showPoints').addEventListener('change', () => loadHistory().catch(alert));
   $('toggle').addEventListener('click', () => $('panel').classList.toggle('collapsed'));
   $('pollNow').addEventListener('click', async () => {
-    try { await data.pollNow(); $('pollStatus').textContent = 'Checking Google for new locations…'; setTimeout(refresh, 15000); }
+    try { await data.pollNow(); $('pollStatus').textContent = 'Google で新しい位置情報を確認中…'; setTimeout(refresh, 15000); }
     catch (e) { alert(e.message); }
   });
   const download = (f) => {
@@ -321,9 +330,9 @@
   async function locateNow() {
     if (!deviceId) return;
     const btn = $('locate');
-    btn.disabled = true; btn.textContent = '📍 Locating…';
-    $('pollStatus').textContent = 'Asking the tag for its current location…';
-    const done = () => { btn.disabled = false; btn.textContent = '📍 Locate now'; };
+    btn.disabled = true; btn.textContent = '📍 探索中…';
+    $('pollStatus').textContent = 'タグの現在地を問い合わせています…';
+    const done = () => { btn.disabled = false; btn.textContent = '📍 今すぐ探す'; };
     try {
       await data.locate(deviceId);
     } catch (e) { $('pollStatus').textContent = e.message; done(); return; }
@@ -341,29 +350,29 @@
     renderPark(next); // optimistic
     try { await data.setParked(next); } catch (e) { alert(e.message); }
     $('pollStatus').textContent = next
-      ? 'Guarding: you’ll be alerted if the tag moves.'
-      : 'Riding mode: movement alerts are off.';
+      ? 'ガードモードがオンです。タグが動くと通知します。'
+      : 'ガードモードをオフにしました。移動しても通知しません。';
     refresh();
   });
   $('locate').addEventListener('click', locateNow);
   $('ring').addEventListener('click', async () => {
     if (!deviceId) return;
-    try { await data.sound(deviceId); $('pollStatus').textContent = 'Ringing the tag…'; }
+    try { await data.sound(deviceId); $('pollStatus').textContent = 'タグを鳴らしています…'; }
     catch (e) { alert(e.message); }
   });
   $('share').addEventListener('click', async () => {
     const d = devices.find((x) => x.id === deviceId);
-    if (!d || d.last_lat == null) { alert('No location yet to share.'); return; }
+    if (!d || d.last_lat == null) { alert('共有できる位置情報がまだありません。'); return; }
     const addr = await addressFor(d.last_lat, d.last_lon);
-    const text = `${d.name} — last seen ${fmt(d.last_ts)}\n${addr ? addr + '\n' : ''}`
+    const text = `${d.name} の最終検出日時 ${fmt(d.last_ts)}\n${addr ? addr + '\n' : ''}`
       + `https://www.google.com/maps?q=${d.last_lat},${d.last_lon}`;
     if (NATIVE && NATIVE.share) NATIVE.share(text);
     else if (navigator.share) { try { await navigator.share({ title: d.name, text }); } catch (e) {} }
-    else { try { await navigator.clipboard.writeText(text); alert('Location copied to clipboard'); } catch (e) { prompt('Copy:', text); } }
+    else { try { await navigator.clipboard.writeText(text); alert('位置情報をクリップボードにコピーしました。'); } catch (e) { prompt('位置情報をコピー', text); } }
   });
   $('rename').addEventListener('click', async () => {
     const d = devices.find((x) => x.id === deviceId); if (!d) return;
-    const name = prompt('New name for this tag', d.name); if (!name) return;
+    const name = prompt('新しいタグ名を入力してください。', d.name); if (!name) return;
     await data.rename(d.id, name);
     refresh();
   });
@@ -373,7 +382,7 @@
   }
   if (NATIVE) {
     // In the standalone app there is no login; "Sign out" becomes "Settings".
-    $('logout').textContent = 'Settings';
+    $('logout').textContent = '設定';
     $('logout').addEventListener('click', () => NATIVE.openSettings());
   } else {
     $('logout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.href = '/login'; });

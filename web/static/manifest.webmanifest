@@ -5,5 +5,12 @@
   "display": "standalone",
   "background_color": "#0b0f17",
   "theme_color": "#2563eb",
-  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "ja"
 }

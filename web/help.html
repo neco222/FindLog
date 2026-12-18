@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>How Tag Tracker works</title>
+<title>Tag Tracker の使い方</title>
 <link rel="stylesheet" href="static/style.css">
 <style>
   body { background: var(--bg); }
@@ -42,56 +42,55 @@
   <div class="hero">
     <div class="logo"><svg viewBox="0 0 108 108"><path d="M54 20c-14 0-24 10-24 24 0 17 24 44 24 44s24-27 24-44c0-14-10-24-24-24z" fill="#fff"/><circle cx="54" cy="44" r="9" fill="#2563eb"/></svg></div>
     <h1>Tag Tracker</h1>
-    <p>Your tag's full travel history &amp; anti-theft alerts</p>
+    <p>タグの移動履歴と盗難防止アラート</p>
   </div>
 
   <div class="card">
-    <h2><span class="ic">?</span> Why this app exists</h2>
+    <h2><span class="ic">?</span> 移動履歴を残す仕組み</h2>
     <div class="vs">
-      <div class="bad"><h3>Google Find Hub</h3><p class="muted2">Shows only the <b>last</b> location. No history — you can't see where your tag has been.</p></div>
-      <div class="good"><h3>Tag Tracker</h3><p class="muted2">Saves <b>every</b> location over time: full route, day→year history, replay, and theft alerts.</p></div>
+      <div class="bad"><h3>Google Find Hub</h3><p class="muted2">確認できるのは <b>最後に検出した</b> 場所だけです。タグの過去の移動経路は表示されません。</p></div>
+      <div class="good"><h3>Tag Tracker</h3><p class="muted2">位置情報を <b>取得するたびに</b> 保存します。日単位から年単位の履歴、経路の再生、盗難防止アラートを利用できます。</p></div>
     </div>
   </div>
 
   <div class="card">
-    <h2><span class="ic">↻</span> How a location reaches your phone</h2>
+    <h2><span class="ic">↻</span> 位置情報が端末に届くまで</h2>
     <ul class="flow">
-      <li><span class="n">1</span><div>Your tag broadcasts a tiny encrypted Bluetooth signal every 1–2 seconds.</div></li>
-      <li><span class="n">2</span><div>Any Android phone passing nearby (~10–30 m) detects it and uploads the encrypted position to Google — silently and anonymously.</div></li>
-      <li><span class="n">3</span><div>Your phone asks Google for it over the internet, and <b>only your phone</b> can decrypt it (that's the Unlock step).</div></li>
-      <li><span class="n">4</span><div>It's drawn on your map, saved to history, and synced to Google Drive.</div></li>
+      <li><span class="n">1</span><div>タグは 1〜2 秒ごとに暗号化した Bluetooth 信号を発信します。</div></li>
+      <li><span class="n">2</span><div>近く（約 10〜30 m）を通った Android 端末が信号を検出し、暗号化した位置情報を匿名で Google に送信します。</div></li>
+      <li><span class="n">3</span><div>お使いの端末がインターネット経由で Google から情報を取得します。復号できるのは <b>暗号鍵のロックを解除した端末だけ</b> です。初期設定で暗号鍵のロックを解除します。</div></li>
+      <li><span class="n">4</span><div>アプリが位置情報を地図に表示し、履歴に保存します。同期を有効にすると Google ドライブにも保存します。</div></li>
     </ul>
-    <p class="muted2">Updates come whenever a phone passes the tag — often in busy areas, rarely in empty ones. Your phone receives over the internet, so the tag can be anywhere.</p>
+    <p class="muted2">位置情報の更新頻度は周囲の人通りによって変わります。端末がインターネットに接続していれば、離れた場所にあるタグも確認できます。</p>
   </div>
 
   <div class="card">
-    <h2><span class="ic">⚑</span> First-time setup</h2>
+    <h2><span class="ic">⚑</span> 初期設定</h2>
     <ol class="steps">
-      <li><b>Sign in to Google</b><span class="muted2">Use the account your tag is on. This lists your tags.</span></li>
-      <li><b>Unlock encryption</b> <span class="pill">required</span><span class="muted2">Enter your phone's screen lock on Google's page — this lets your phone decrypt locations. Without it the map stays empty.</span></li>
-      <li><b>Turn on background checking</b><span class="muted2">The app checks every 15 min and saves each location, using almost no battery.</span></li>
-      <li><b>Sync to Google Drive</b> <span class="pill">recommended</span><span class="muted2">Default mode auto-saves to your Drive, so a new phone gets your history back automatically.</span></li>
-      <li><b>Park &amp; guard</b><span class="muted2">Tap Park when you leave the bike — you'll get a loud alert if it moves.</span></li>
+      <li><b>Google アカウントを連携</b><span class="muted2">タグを登録したアカウントでログインすると、タグの一覧が表示されます。</span></li>
+      <li><b>暗号鍵のロックを解除</b> <span class="pill">必須</span><span class="muted2">Google の画面で端末の画面ロックを使って本人確認をします。これで端末が位置情報を復号できるようになります。解除するまでは地図に位置が表示されません。</span></li>
+      <li><b>バックグラウンドでの確認をオンにする</b><span class="muted2">アプリは消費電力を抑えながら、約 15 分ごとに位置情報を確認して保存します。</span></li>
+      <li><b>Google ドライブと同期</b> <span class="pill">推奨</span><span class="muted2">標準モードでは Google ドライブに自動保存し、機種変更後も履歴を自動で復元できます。</span></li>
+      <li><b>ガードモード</b><span class="muted2">自転車などから離れるときにガードモードをオンにします。タグが動くと大きな音でお知らせします。</span></li>
     </ol>
   </div>
 
   <div class="card">
-    <h2><span class="ic">★</span> What you can do</h2>
-    <p class="muted2">• See the full route for Today, 2 days, 7 days, 30 days, a year, or any dates &nbsp; • Replay the trip &nbsp; • Ring the tag when you're near it &nbsp; • Export CSV/GPX for the police &nbsp; • Lock the app with a password &nbsp; • Switch between OpenStreetMap, Google Maps &amp; satellite.</p>
+    <h2><span class="ic">★</span> 主な機能</h2>
+    <p class="muted2">今日、2 日間、7 日間、30 日間、1 年間、または指定した期間の移動経路を表示・再生できます。近くのタグを鳴らしたり、警察への提出用に CSV や GPX 形式で履歴を書き出したりすることもできます。パスワードによるアプリロックや、OpenStreetMap、Google マップ、航空写真の切り替えにも対応しています。</p>
   </div>
 
   <div class="card">
-    <h2><span class="ic">§</span> Before you start</h2>
-    <p class="muted2"><b>Not affiliated with Google.</b> This is an independent app that uses an <b>unofficial</b>
-    method to read the Find network. Google may block it at any time, and this may violate Google's Terms of
-    Service. It's for tracking <b>your own property</b> — never a person without their consent. Use at your own risk.</p>
+    <h2><span class="ic">§</span> ご利用の前に</h2>
+    <p class="muted2"><b>このアプリは Google と提携していません。</b> 独立したアプリで、Find Hub ネットワークの情報を <b>非公式</b>
+    の方法で取得します。Google が予告なくアクセスを制限することがあり、利用が Google の利用規約に違反する可能性もあります。追跡できるのは <b>ご自身の持ち物だけ</b> です。本人の同意なく人を追跡しないでください。ご自身の責任でお使いください。</p>
     <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;cursor:pointer">
       <input type="checkbox" id="agree" style="width:18px;height:18px;margin-top:1px;accent-color:var(--accent)">
-      <span>I will only track <b>my own property</b> (not any person without consent), and I accept the disclaimer and that I use this at my own risk.</span>
+      <span>追跡の対象を <b>自分の持ち物</b> に限定し、本人の同意なく人を追跡しません。免責事項に同意し、自己責任で利用します。</span>
     </label>
   </div>
 
-  <div class="cta"><button id="start" disabled style="opacity:.5">Agree &amp; start setup</button></div>
+  <div class="cta"><button id="start" disabled style="opacity:.5">同意して設定を始める</button></div>
 </div>
 <script>
   var cb = document.getElementById('agree'), b = document.getElementById('start');
