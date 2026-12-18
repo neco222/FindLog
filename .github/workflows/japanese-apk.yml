@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ja/**', '.github/workflows/android.yml', 'README.ja.md']
+    paths: ['ja/**', '.github/workflows/japanese-apk.yml', 'README.ja.md']
 
 permissions:
   contents: read
@@ -101,7 +101,7 @@ jobs:
     needs: [sync, build]
     if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
     env:
@@ -121,7 +121,36 @@ jobs:
       - name: 日本語版専用の鍵で署名して検証
         env:
           JP_SIGNING_BUNDLE: ${{ secrets.JP_SIGNING_BUNDLE }}
-        run: bash ja/sign.sh
+          BEFORE: ${{ github.event.before }}
+        id: sign
+        run: |
+          if [[ -n "$JP_SIGNING_BUNDLE" ]]; then
+            bash ja/sign.sh
+          else
+            bash ja/initial-sign.sh
+            echo "initial=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 初回のみ暗号化した鍵のバックアップを保管
+        if: steps.sign.outputs.initial == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: key-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/escrow/
+          if-no-files-found: error
+          retention-days: 3
+      - name: 復元した証明書と APK 署名が一致するまで初回公開を保留
+        if: steps.sign.outputs.initial == 'true'
+        run: |
+          for attempt in {1..90}; do
+            if [[ -n "$(git ls-remote origin refs/heads/signing-certificate)" ]]; then
+              git fetch --no-tags origin refs/heads/signing-certificate
+              git show FETCH_HEAD:certificate.sha256 | cmp - "$RUNNER_TEMP/certificate.sha256"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Signing key backup has not been verified."
+          exit 1
       - name: 日本語版のソースと署名済み APK を公開
         env:
           GH_TOKEN: ${{ github.token }}

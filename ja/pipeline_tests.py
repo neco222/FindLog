@@ -32,7 +32,8 @@ class Pipeline(unittest.TestCase):
             git(source, "tag", "v3.23")
             git(d, "clone", "-q", str(source), str(ctrl))
             shutil.copytree(CTRL/"ja", ctrl/"ja", ignore=shutil.ignore_patterns("__pycache__"))
-            shutil.copytree(CTRL/".github", ctrl/".github", dirs_exist_ok=True)
+            shutil.rmtree(ctrl/".github")
+            shutil.copytree(CTRL/".github", ctrl/".github")
             shutil.copy2(CTRL/"README.ja.md", ctrl)
             commit(ctrl, "overlay")
 
@@ -49,8 +50,8 @@ class Pipeline(unittest.TestCase):
             a = d/"run-1"/"candidate"
             self.assertIn("位置情報", (a/"web/static/app.js").read_text())
             self.assertIn('applicationId "com.tagtracker.app.jp"', (a/"android/app/build.gradle").read_text())
-            self.assertEqual((ctrl/".github/workflows/android.yml").read_bytes(),
-                             (a/".github/workflows/android.yml").read_bytes())
+            self.assertEqual((ctrl/".github/workflows/japanese-apk.yml").read_bytes(),
+                             (a/".github/workflows/japanese-apk.yml").read_bytes())
             git(d, "clone", "-q", "--single-branch", "--branch", "ja",
                 str(d/"run-1/prepared/candidate.bundle"), str(d/"clone"))
             self.assertEqual(git(d/"clone", "rev-parse", "HEAD"), first["commit"])

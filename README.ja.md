@@ -1,6 +1,6 @@
 # Tag Tracker 日本語版
 
-[日本語版の最新 APK](https://github.com/neco222/tag-tracker.JP/releases/latest) ・ [日本語版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions/workflows/android.yml) ・ [本家](https://github.com/Shekh-Muhsen/tag-tracker)
+[日本語版の最新 APK](https://github.com/neco222/tag-tracker.JP/releases/latest) ・ [日本語版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions/workflows/japanese-apk.yml) ・ [本家](https://github.com/Shekh-Muhsen/tag-tracker)
 
 持ち物につけたタグの検出位置を保存し、地図と時刻で振り返るための非公式日本語版です。表示言語と更新機能を変更しています。Google とは関係ありません。
 
@@ -21,8 +21,8 @@
 ## 管理者の初回設定
 
 1. フォークの [Actions](https://github.com/neco222/tag-tracker.JP/actions) でワークフローを有効にします。
-2. 日本語版専用の署名鍵を用意し、[Actions のシークレット作成画面](https://github.com/neco222/tag-tracker.JP/settings/secrets/actions/new) で名前を `JP_SIGNING_BUNDLE` にして登録します。アプリ利用者にはこの操作は不要です。既存の鍵を新しい鍵で上書きしないでください。
-3. [Japanese APK](https://github.com/neco222/tag-tracker.JP/actions/workflows/android.yml) で **Run workflow** を選び、`main` で実行します。次回以降は定期実行されます。
+2. 初回の署名に使用した日本語版専用の鍵を使い、[Actions のシークレット作成画面](https://github.com/neco222/tag-tracker.JP/settings/secrets/actions/new) で名前を `JP_SIGNING_BUNDLE` にして登録します。アプリ利用者にはこの操作は不要です。既存の鍵を新しい鍵で上書きしないでください。初回の証明書の SHA-256 は signing-certificate ブランチに記録します。
+3. [Japanese APK](https://github.com/neco222/tag-tracker.JP/actions/workflows/japanese-apk.yml) で **Run workflow** を選び、`main` で実行します。次回以降は定期実行されます。
 
 ## 自動同期と配布
 

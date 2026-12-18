@@ -1,8 +1,8 @@
 {
   "base": "v3.23",
-  "code": 0,
-  "overlay": "c92b75a0ce223637fd8cdc5071fa27fdccf88267",
+  "code": 3,
+  "overlay": "2c3a992684ee07fd1bdf85ec02ca526546a53f8b",
   "upstream": "a0651df0b51deef6fba3df913116cf07ab7259ea",
   "vendor": "d46e9528578015b51d3b84dd91bf8f16e9ab850f",
-  "version": null
+  "version": "v3.23-jp.3"
 }
