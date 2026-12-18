@@ -1,74 +1,128 @@
-name: Android APK
-
+name: Japanese APK
 on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
-    tags: ["v*"]
-  workflow_dispatch:
+    paths: ['ja/**', '.github/workflows/android.yml', 'README.ja.md']
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: tag-tracker-jp
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
+  sync:
+    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      commit: ${{ steps.sync.outputs.commit }}
+      code: ${{ steps.sync.outputs.code }}
+      version: ${{ steps.sync.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Fetch GoogleFindMyTools (bundled into the APK)
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: 本家の変更を確認して日本語版を生成
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B -c 'import sys,runpy; sys.path.insert(0,"ja"); runpy.run_path("ja/prepare.py",run_name="__main__")'
+      - name: 表示とアップデートのテスト
+        if: steps.sync.outputs.changed == 'true'
         run: |
-          git clone https://github.com/leonboe1/GoogleFindMyTools vendor/GoogleFindMyTools
-          git -C vendor/GoogleFindMyTools checkout d46e9528578015b51d3b84dd91bf8f16e9ab850f
-          # Apply our FCM/location reliability fixes on top of the pinned commit.
-          for p in vendor-patches/*.patch; do
-            echo "Applying $p"
-            git -C vendor/GoogleFindMyTools apply "$GITHUB_WORKSPACE/$p"
-          done
-        working-directory: ${{ github.workspace }}
+          python -B ja/web_tests.py .
+          javac -encoding UTF-8 -d "$RUNNER_TEMP" ja/update/ReleaseChecks*.java
+          java -cp "$RUNNER_TEMP" com.tagtracker.app.ReleaseChecksTest
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          name: prepared-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
 
-      - uses: actions/setup-java@v4
+  build:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: prepared-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: 17
-
-      - uses: actions/setup-python@v5
+          java-version: '17'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.13"
-
-      - uses: gradle/actions/setup-gradle@v4
+          python-version: '3.13'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
-          gradle-version: "8.11.1"
-
-      - name: Decode signing key (optional)
+          gradle-version: '8.11.1'
+          cache-disabled: true
+      - name: 署名鍵を渡さずに APK をビルド
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        if: env.KEYSTORE_BASE64 != ''
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          CANDIDATE: ${{ needs.sync.outputs.commit }}
+          VERSION_NAME: ${{ needs.sync.outputs.version }}
+          VERSION_CODE: ${{ needs.sync.outputs.code }}
+        run: bash ja/build.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: compiled-${{ github.run_id }}
+          path: ${{ runner.temp }}/unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+          compression-level: 0
 
-      - name: Build APK
+  release:
+    needs: [sync, build]
+    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      CANDIDATE: ${{ needs.sync.outputs.commit }}
+      VERSION_NAME: ${{ needs.sync.outputs.version }}
+      VERSION_CODE: ${{ needs.sync.outputs.code }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: prepared-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: compiled-${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - name: 日本語版専用の鍵で署名して検証
         env:
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || format('1.0.{0}', github.run_number) }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk TagTracker.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TagTracker-apk
-          path: android/TagTracker.apk
-
-      - name: Publish release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: android/TagTracker.apk
+          JP_SIGNING_BUNDLE: ${{ secrets.JP_SIGNING_BUNDLE }}
+        run: bash ja/sign.sh
+      - name: 日本語版のソースと署名済み APK を公開
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ja/publish.sh
