@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ja/**', '.github/workflows/android.yml', 'README.ja.md']
+    paths: ['ja/**', '.github/workflows/japanese-apk.yml', 'README.ja.md']
 
 permissions:
   contents: read
