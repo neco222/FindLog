@@ -1,0 +1,42 @@
+name: FindLog migration snapshot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/findlog-snapshot.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.repository == 'neco222/tag-tracker.JP' && github.event.before == '6065fc27dc8773db11b496090c7ad42d6c5f32e0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Collect Git branches, tags, release notes and public APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir backup
+          git init --bare --quiet mirror.git
+          git -C mirror.git fetch --quiet --no-tags "https://github.com/$GITHUB_REPOSITORY.git" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+          git -C mirror.git symbolic-ref HEAD refs/heads/main
+          git -C mirror.git update-ref refs/heads/main "$BEFORE" "$GITHUB_SHA"
+          git -C mirror.git fsck --no-dangling --full
+          git -C mirror.git bundle create ../backup/source.bundle --branches --tags HEAD
+          git -C mirror.git bundle list-heads ../backup/source.bundle | sort | tee backup/refs.txt
+          cd backup
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq '[.[] | select(.draft == false) | {tag_name, name, target_commitish, body, prerelease, created_at, published_at, html_url, assets: [.assets[] | {name, size, digest, browser_download_url}]}]' > releases.json
+          for tag in v3.23-jp.3 v3.23-jp.4 v4.0-jp.5; do
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir "$tag"
+            (cd "$tag" && sha256sum --check SHA256SUMS)
+          done
+          sha256sum */* source.bundle refs.txt releases.json > MANIFEST.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: snapshot-${{ github.run_id }}
+          path: backup/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
