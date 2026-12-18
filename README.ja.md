@@ -10,7 +10,7 @@ FindLog では複数のタグや、端末に保存したすべての履歴を無
 2. 「FindLog」を開き、ガイドを読んで設定に進みます。**設定 → Google アカウント → Google アカウントを連携** で、タグを登録したアカウントにログインします。
 3. Google の画面で本人確認を済ませ、暗号鍵のロックを解除します。**地図を開く** を押して、マイデバイスからタグを選びます。
 
-旧「Tag Tracker 日本語版」と FindLog はアプリ ID（`com.tagtracker.app.jp`）と署名鍵が同じです。**アンインストールすると端末内の履歴が消えるため、旧版は残したまま上書き更新してください。** 互換性のために配布する `TagTracker-JP.apk` は `FindLog.apk` と同じファイルです。オリジナルの Tag Tracker は別アプリで、ログイン情報や履歴は自動で引き継ぎません。
+FindLog をアンインストールすると端末内の履歴が消えます。必要な記録は事前に書き出してください。
 
 ## 地図とデバイス一覧
 
@@ -129,13 +129,7 @@ FindLog は `main` で開発します。[GitHub Actions](https://github.com/neco
 - `ja/build.json` に基本バージョンと GoogleFindMyTools の固定コミットを記録します。`v4.1-jp.N` の末尾の整数は Android の `versionCode` と同じです。
 - 署名鍵はビルドジョブに渡しません。自動署名にはリポジトリの Actions シークレット `JP_SIGNING_BUNDLE` に初回と同じ署名鍵を登録します。鍵のバックアップは非公開で保管し、ソースやログに含めないでください。
 - シークレットが未登録の場合は、管理者が手元で同じ鍵を使って署名し、公開用の署名データだけを `signing-certificate` ブランチに渡します。署名が確認できなければ配布を中止します。
-- 端末ではダウンロードした APK のサイズ、SHA-256、アプリ ID、バージョン、署名を検証します。
-
-### 旧版からの更新を維持するには
-
-旧版は旧リポジトリの URL から GitHub の転送をたどり、互換用の `TagTracker-JP.apk` を取得します。転送が切れるため、同じアカウントで旧リポジトリ名 `tag-tracker.JP` を再利用しないでください。新規インストールには `FindLog.apk` を使います。
-
-[更新経路の確認](https://github.com/neco222/FindLog/actions/workflows/update-compatibility.yml) を手動実行すると、新旧の更新先から同じ署名済み APK が取得できるかを調べられます。リリースの作成や変更は行いません。
+- 配布ファイルは `FindLog.apk`、アプリ ID は `com.tagtracker.app.jp` です。端末ではダウンロードした APK のサイズ、SHA-256、アプリ ID、バージョン、署名を検証します。
 
 ## 注意とライセンス
 

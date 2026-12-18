@@ -20,6 +20,4 @@ if (fields.get('name'), fields.get('versionCode'), fields.get('versionName')) !=
     raise ValueError('Package or version mismatch')
 PYTHON
 grep -Fx "application-label:'FindLog'" badging.txt
-# v3 and v4.0 require this exact asset name. Both URLs must serve the SAME signed bytes.
-cp "$apk" TagTracker-JP.apk
-sha256sum "$apk" TagTracker-JP.apk > SHA256SUMS
+sha256sum "$apk" > SHA256SUMS

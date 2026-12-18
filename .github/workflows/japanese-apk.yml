@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main'
+    if: github.repository == 'neco222/FindLog' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -75,7 +75,7 @@ jobs:
           compression-level: 0
 
   ui:
-    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main'
+    if: github.repository == 'neco222/FindLog' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -106,7 +106,7 @@ jobs:
 
   release:
     needs: [build, ui]
-    if: (github.repository == 'neco222/FindLog' || github.repository == 'neco222/tag-tracker.JP') && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.ui.result == 'success'
+    if: github.repository == 'neco222/FindLog' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.ui.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:

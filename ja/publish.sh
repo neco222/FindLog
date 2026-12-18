@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$GITHUB_REPOSITORY" == neco222/FindLog || "$GITHUB_REPOSITORY" == neco222/tag-tracker.JP ]]
+test "$GITHUB_REPOSITORY" = neco222/FindLog
 test "$GITHUB_REF" = refs/heads/main
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 export GH_REPO="$GITHUB_REPOSITORY"
@@ -19,30 +19,26 @@ fi
   cat ja/notes.txt
   printf '\n対応ソース https://github.com/%s/tree/%s\n' "$GH_REPO" "$GITHUB_SHA"
 } > "$RUNNER_TEMP/notes.txt"
-# Keep the previous source link working, using only fast-forward updates.
+# Keep the release source branch in sync, using only fast-forward updates.
 test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 git push origin "$GITHUB_SHA:refs/heads/ja"
 cd "$RUNNER_TEMP"
 sha256sum --check SHA256SUMS
-cmp FindLog.apk TagTracker-JP.apk
 gh release create "$VERSION_NAME" --draft --target "$GITHUB_SHA" \
   --title "FindLog $VERSION_NAME" --notes-file notes.txt \
-  FindLog.apk TagTracker-JP.apk SHA256SUMS certificate.sha256
+  FindLog.apk SHA256SUMS certificate.sha256
 assets=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -ce --arg t "$VERSION_NAME" '
   .[] | select(.tag_name == $t and .draft) | .assets')
-for file in FindLog.apk TagTracker-JP.apk SHA256SUMS certificate.sha256; do
+# Ensure each published update has exactly one APK, with the expected name.
+jq -e '[.[] | select(.name | endswith(".apk")) | .name] == ["FindLog.apk"]' <<< "$assets" >/dev/null
+for file in FindLog.apk SHA256SUMS certificate.sha256; do
   digest=$(jq -er --arg n "$file" '.[] | select(.name == $n and .state == "uploaded") | .digest' <<< "$assets")
   test "$digest" = "sha256:$(sha256sum "$file" | cut -d' ' -f1)"
 done
 gh release edit "$VERSION_NAME" --draft=false --latest
 test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$VERSION_NAME"
-# Exercise the URL built into installed v3/v4.0 clients, including GitHub's rename redirects.
-old=neco222/tag-tracker.JP
-curl_opts=(--silent --show-error --fail --location --proto '=https' --max-redirs 4 --retry 3 --retry-all-errors --max-time 90)
-curl "${curl_opts[@]}" -A TagTracker-JP "https://api.github.com/repos/$old/releases/latest" -o legacy-release.json
-jq -e --arg ver "$VERSION_NAME" --arg sha "sha256:$(sha256sum FindLog.apk | cut -d' ' -f1)" '
-  .tag_name == $ver and .draft == false and .prerelease == false and
-  any(.assets[]; .name == "TagTracker-JP.apk" and .state == "uploaded" and .digest == $sha)
-' legacy-release.json
-curl "${curl_opts[@]}" -A TagTracker-JP "https://github.com/$old/releases/download/$VERSION_NAME/TagTracker-JP.apk" -o legacy-client.apk
-cmp legacy-client.apk FindLog.apk
+# Use the same public download path as the installed app. No API token on asset requests.
+curl --silent --show-error --fail --location --proto '=https' --max-redirs 4 \
+  --retry 3 --retry-all-errors --max-time 90 -A FindLog \
+  "https://github.com/$GH_REPO/releases/download/$VERSION_NAME/FindLog.apk" -o download.apk
+cmp download.apk FindLog.apk

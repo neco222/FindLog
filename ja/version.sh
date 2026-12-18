@@ -4,9 +4,7 @@ base=$(jq -er '.base' ja/build.json)
 [[ $base =~ ^v[0-9]+(\.[0-9]+){1,3}$ ]]
 [[ $GITHUB_RUN_NUMBER =~ ^[1-9][0-9]*$ ]]
 code=$GITHUB_RUN_NUMBER
-# Fork detachment can reset workflow counters or remove release metadata.
-# Inspect preserved Git tags as well as the last published release.
-(( code >= 6 )) || code=6
+# Keep versionCode increasing even if a GitHub release is removed.
 while IFS= read -r tag; do
   if [[ "$tag" =~ ^v[0-9]+(\.[0-9]+){1,3}-jp\.([1-9][0-9]{0,9})$ ]]; then
     next=$((BASH_REMATCH[2]+1))

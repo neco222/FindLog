@@ -17,14 +17,13 @@ public final class ReleaseChecksTest {
 
     public static void main(String[] args) throws IOException {
         if (!"FindLog.apk".equals(ReleaseChecks.APK)) throw new AssertionError("Unexpected asset");
-        if (ReleaseChecks.code("v4.0-jp.5") != 5) throw new AssertionError("Legacy tag");
         byte[] cert = {1, 2};
         ReleaseChecks.checkIdentity("com.tagtracker.app.jp", "com.tagtracker.app.jp",
-                "v4.1-jp.6", "v4.1-jp.6", 5, 6, cert, cert);
-        String tag = "v3.23-jp.42";
+                "v4.1-jp.7", "v4.1-jp.7", 6, 7, cert, cert);
+        String tag = "v4.1-jp.42";
         if (ReleaseChecks.code(tag) != 42) throw new AssertionError();
-        for (String bad : new String[]{"v3.23", "x-jp.0", "v3.23-jp.01", "x-jp.9999999999",
-                "../x-jp.1", "v3.23-jp.42\n", "v3.23-jp.42-beta"})
+        for (String bad : new String[]{"v4.1", "x-jp.0", "v4.1-jp.01", "x-jp.9999999999",
+                "../x-jp.1", "v4.1-jp.42\n", "v4.1-jp.42-beta"})
             reject(() -> ReleaseChecks.code(bad));
 
         ReleaseChecks.checkUrl(new URL("https://release-assets.githubusercontent.com/ok"));
