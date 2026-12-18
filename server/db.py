@@ -154,12 +154,15 @@ def get_devices():
     with connect() as c:
         rows = c.execute(
             """SELECT d.*, l.ts AS last_ts, l.lat AS last_lat, l.lon AS last_lon,
-                      l.accuracy AS last_accuracy,
+                      l.accuracy AS last_accuracy, seen.ts AS last_seen_ts,
+                      seen.semantic_name AS last_place,
                       (SELECT COUNT(*) FROM locations WHERE device_id=d.id) AS point_count
                FROM devices d
                LEFT JOIN locations l ON l.id = (
-                   SELECT id FROM locations WHERE device_id=d.id AND lat IS NOT NULL
-                   ORDER BY ts DESC LIMIT 1)
+                   SELECT id FROM locations WHERE device_id=d.id AND lat IS NOT NULL AND lon IS NOT NULL
+                   ORDER BY ts DESC, id DESC LIMIT 1)
+               LEFT JOIN locations seen ON seen.id = (
+                   SELECT id FROM locations WHERE device_id=d.id ORDER BY ts DESC, id DESC LIMIT 1)
                ORDER BY d.name"""
         ).fetchall()
     return [dict(r) for r in rows]
@@ -274,6 +277,40 @@ def months_with_counts():
             "FROM locations GROUP BY ym ORDER BY ym"
         ).fetchall()
     return [(r[0], r[1]) for r in rows if r[0]]
+
+
+def get_history_page(device_id: str, start: int, end: int, limit: int = 50,
+                     before_ts: int = 0, before_id: int = 0) -> dict:
+    """Newest first, including detections without coordinates. Both time bounds are inclusive.
+
+    Pass the last (ts, id) in a page to read the next one. The device/ts index
+    already contains the integer primary key as its final rowid tie-breaker.
+    """
+    if not 1 <= limit <= 500:
+        raise ValueError("取得件数は 1 ～ 500 件で指定してください。")
+    if not -(2**63) <= start <= end < 2**63:
+        raise ValueError("期間の指定が正しくありません。")
+    if (before_ts, before_id) != (0, 0) and not (
+            -(2**63) <= before_ts < 2**63 and 0 < before_id < 2**63):
+        raise ValueError("次の履歴の開始位置が正しくありません。")
+
+    query = ("SELECT id, ts, lat, lon, altitude, accuracy, is_own_report, semantic_name, received_at "
+             "FROM locations WHERE device_id=? AND ts BETWEEN ? AND ?")
+    args = [device_id, start, min(end, before_ts) if before_id else end]
+    if before_id:
+        query += " AND (ts, id) < (?, ?)"
+        args.extend([before_ts, before_id])
+    query += " ORDER BY ts DESC, id DESC LIMIT ?"
+    args.append(limit + 1)
+    with connect() as c:
+        c.execute("BEGIN")  # Return rows and count from the same snapshot during a poll.
+        rows = c.execute(query, args).fetchall()
+        if not before_id and len(rows) <= limit:
+            total = len(rows)
+        else:
+            total = c.execute("SELECT COUNT(*) FROM locations WHERE device_id=? AND ts BETWEEN ? AND ?",
+                              (device_id, start, end)).fetchone()[0]
+    return {"points": [dict(r) for r in rows[:limit]], "more": len(rows) > limit, "total": total}
 
 
 def get_history(device_id: str, start: int, end: int):

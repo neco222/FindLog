@@ -13,6 +13,12 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import androidx.webkit.WebViewAssetLoader;
+import android.widget.FrameLayout;
+import android.os.Build;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONObject;
 
@@ -38,9 +44,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         final boolean fresh = savedInstanceState == null;
-        if (fresh && !TagApp.prefs(this).getBoolean(TagApp.KEY_ONBOARDED, false)) {
+        if (!TagApp.prefs(this).getBoolean(TagApp.KEY_ONBOARDED, false)) {
             // Brand-new user: show the illustrated "how it works" guide, which leads into setup.
-            TagApp.prefs(this).edit().putBoolean(TagApp.KEY_ONBOARDED, true).apply();
             startActivity(new Intent(this, HelpActivity.class).putExtra(HelpActivity.EXTRA_ONBOARD, true));
         } else if (fresh) {
             // Returning user: route to setup if not signed in yet. Off the main thread (avoids ANR).
@@ -60,7 +65,21 @@ public class MainActivity extends Activity {
                 .build();
 
         web = new WebView(this);
-        setContentView(web);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        FrameLayout layout = new FrameLayout(this);
+        layout.addView(web);
+        ViewCompat.setOnApplyWindowInsetsListener(layout, (view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        setContentView(layout);
+        ViewCompat.requestApplyInsets(layout);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::navigateBack);
+        }
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebChromeClient(new android.webkit.WebChromeClient());
@@ -74,7 +93,8 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
-                if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+                if ("https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost())) return false;
+                if (!request.isForMainFrame() || !"https".equals(u.getScheme())) return true;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                 } catch (Exception ignored) {
@@ -140,6 +160,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String historyPage(String deviceId, long start, long end, int limit, long beforeTs, long beforeId) {
+            return TagApp.py(MainActivity.this).callAttr("history_page_json", deviceId,
+                    start, end, limit, beforeTs, beforeId).toString();
+        }
+
+        @JavascriptInterface
         public void pollNow() {
             PollWorker.runNow(MainActivity.this);
         }
@@ -151,6 +177,10 @@ public class MainActivity extends Activity {
                     int n = TagApp.py(MainActivity.this).callAttr("locate_now", deviceId).toInt();
                     toastUi(n > 0 ? "最新の位置情報を履歴に保存しました" : "新しい位置情報はありません");
                     DriveBackup.backupIfDue(MainActivity.this, n > 0);
+                    runOnUiThread(() -> {
+                        if (!isDestroyed() && web != null)
+                            web.evaluateJavascript("window.__ttRefresh && window.__ttRefresh()", null);
+                    });
                 } catch (Exception e) {
                     toastUi(msg(e));
                 }
@@ -307,7 +337,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        navigateBack();
+    }
+
+    private void navigateBack() {
+        if (web == null) { finish(); return; }
+        web.evaluateJavascript("Boolean(window.__ttBack && window.__ttBack())", handled -> {
+            if (!"true".equals(handled) && !isDestroyed() && !isFinishing()) {
+                if (web.canGoBack()) web.goBack();
+                else moveTaskToBack(true);
+            }
+        });
     }
 }

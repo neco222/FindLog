@@ -3,80 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fb">
+<meta name="referrer" content="no-referrer">
 <title>Tag Tracker</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="static/style.css">
 <link rel="manifest" href="static/manifest.webmanifest">
-<meta name="theme-color" content="#2563eb">
+<link rel="stylesheet" href="static/leaflet/leaflet.css">
+<link rel="stylesheet" href="static/style.css">
+<script defer src="static/leaflet/leaflet.js"></script>
+<script defer src="static/devices.js"></script>
+<script defer src="static/icons.js"></script>
+<script defer src="static/map.js"></script>
+<script defer src="static/app.js"></script>
 </head>
 <body>
-<div id="map"></div>
-
-<aside id="panel">
-  <div class="panel-head">
-    <div class="brand"><span class="dot"></span> Tag Tracker</div>
-    <span id="sync" class="sync-badge off" title="Google ドライブとの同期">ドライブ</span>
-    <button id="toggle" class="icon" title="パネルを閉じる">▾</button>
-  </div>
-
-  <div class="panel-body">
-    <label class="field">タグ
-      <select id="device"></select>
-    </label>
-    <div id="latest" class="latest"></div>
-    <button id="park" class="park">🅿️ ガードモードをオン</button>
-    <div class="row">
-      <button id="locate" class="primary">📍 今すぐ探す</button>
-      <button id="ring">🔔 鳴らす</button>
-      <button id="share">↗ 共有</button>
-    </div>
-
-    <div class="field">移動履歴
-      <div class="chips" id="ranges">
-        <button data-h="today">今日</button>
-        <button data-h="24">24時間</button>
-        <button data-h="48">2日間</button>
-        <button data-h="168" class="on">7日間</button>
-        <button data-h="720">30日間</button>
-        <button data-h="2160">90日間</button>
-        <button data-h="8760">1年間</button>
-        <button data-h="custom">期間指定</button>
+<main id="layout" data-page="list">
+  <div id="map" aria-label="デバイスの地図"></div>
+  <div class="map-error" id="tileError" hidden>地図を読み込めません <button id="retryTile">再試行</button></div>
+  <button class="float back" data-act="back" aria-label="戻る" data-icon="back"></button>
+  <aside class="tools" aria-label="地図の操作">
+    <button class="float" aria-label="地図の種類" data-act="layers" data-icon="layers"></button>
+    <button class="float" aria-label="表示範囲を合わせる" data-act="fit" data-icon="locate"></button>
+  </aside>
+  <section id="sheet" aria-label="デバイスと移動履歴">
+    <button id="handle" aria-label="パネルを広げる・縮める"><span></span></button>
+    <div id="scroll">
+      <div id="list" class="page">
+        <header class="list-head">
+          <h1><span data-icon="check"></span>マイデバイス</h1>
+          <button class="circle" data-act="sync" data-icon="refresh" aria-label="デバイスを更新"></button>
+        </header>
+        <div id="devices" aria-live="polite"><div class="waiting">デバイスを確認中…</div></div>
+        <div class="sync-status" id="sync"></div>
+      </div>
+      <div id="detail" class="page" hidden>
+        <header class="device-head">
+          <div class="grow">
+            <h1 id="name"></h1><p id="last"></p><p id="address" hidden></p>
+          </div>
+          <div class="icons">
+            <button class="circle" data-act="more" data-icon="dots" aria-label="デバイスのその他の操作"></button>
+            <button class="circle" data-act="locate" data-icon="refresh" aria-label="今すぐ探す"></button>
+          </div>
+        </header>
+        <div id="actions">
+          <button data-act="ring"><span data-icon="sound"></span>音を鳴らす</button>
+          <button data-act="directions"><span data-icon="route"></span>ルート</button>
+          <button data-act="guard"><span data-icon="shield"></span>ガード</button>
+          <button data-act="share"><span data-icon="share"></span>共有</button>
+        </div>
+        <div class="section-title"><h2>最近の移動履歴</h2><button class="text" data-act="history">すべて見る<span data-icon="next"></span></button></div>
+        <div class="timeline" id="recent"></div>
+      </div>
+      <div id="history" class="page" hidden>
+        <header class="history-head">
+          <div class="grow"><h1>移動履歴</h1><button data-act="switch" id="switch" class="text"></button></div>
+          <button class="circle" data-act="export" data-icon="export" aria-label="履歴の書き出し"></button>
+        </header>
+        <div class="filters" id="ranges">
+          <button data-h="all" aria-pressed="true">全期間</button>
+          <button data-h="today">今日</button>
+          <button data-h="168">7日間</button>
+          <button data-h="custom"><span data-icon="calendar"></span>期間指定</button>
+        </div>
+        <p id="period" hidden></p>
+        <div class="player">
+          <button class="circle" data-act="play" aria-label="移動経路を再生" data-icon="play"></button>
+          <div class="grow">
+            <div id="stats"></div>
+            <input id="scrub" type="range" min="0" max="0" value="0" aria-label="移動経路の再生位置">
+          </div>
+          <button class="circle" data-act="points" data-icon="points" aria-label="検出地点を表示" aria-pressed="true"></button>
+        </div>
+        <div class="timeline" id="logs"></div>
+        <button id="moreLogs" data-act="nextLogs" class="full" hidden>さらに表示</button>
       </div>
     </div>
-    <div id="custom" class="custom" hidden>
-      <label>開始日時<input type="datetime-local" id="from"></label>
-      <label>終了日時<input type="datetime-local" id="to"></label>
-      <button id="applyCustom">表示</button>
-    </div>
-
-    <div class="stats" id="stats"></div>
-
-    <div class="field">移動経路の再生
-      <div class="playback">
-        <button id="play" class="icon" title="再生">▶</button>
-        <input type="range" id="scrub" min="0" max="0" value="0">
-      </div>
-      <div class="muted small" id="scrubLabel">&nbsp;</div>
-    </div>
-
-    <label class="check"><input type="checkbox" id="showPoints" checked> 検出地点を表示</label>
-    <label class="check"><input type="checkbox" id="autoRefresh" checked> 1 分ごとに表示を自動更新</label>
-
-    <div class="row">
-      <button id="pollNow">今すぐ確認</button>
-      <button id="csv">CSV</button>
-      <button id="gpx">GPX</button>
-    </div>
-    <div class="muted small" id="pollStatus"></div>
-    <div class="row foot">
-      <button id="rename" class="link">タグ名を変更</button>
-      <button id="server" class="link" hidden>接続先を変更</button>
-      <button id="logout" class="link">ログアウト</button>
-    </div>
-  </div>
-</aside>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="static/app.js"></script>
+    <nav>
+      <button data-act="list" aria-current="page"><span data-icon="devices"></span>デバイス</button>
+      <button data-act="history"><span data-icon="history"></span>移動履歴</button>
+      <button data-act="settings"><span data-icon="settings"></span>設定</button>
+    </nav>
+  </section>
+  <div role="status" id="toast" hidden></div>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="circle" data-act="close" data-icon="x" aria-label="閉じる"></button></div>
+    <div id="content"></div>
+  </dialog>
+</main>
 </body>
 </html>

@@ -155,6 +155,15 @@ def sound(device_id: str, user: str = Depends(require_user)):
     return {"ok": True}
 
 
+@app.get("/api/history-page/{device_id}")
+def history_page(device_id: str, start: int, end: int, limit: int = 50,
+                 before_ts: int = 0, before_id: int = 0, user: str = Depends(require_user)):
+    try:
+        return db.get_history_page(device_id, start, end, limit, before_ts, before_id)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 @app.get("/api/history/{device_id}")
 def history(device_id: str, start: int, end: int, format: str = "json", user: str = Depends(require_user)):
     points = db.get_history(device_id, start, end)

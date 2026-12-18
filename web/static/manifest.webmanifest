@@ -3,8 +3,8 @@
   "short_name": "Tag Tracker",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0f17",
-  "theme_color": "#2563eb",
+  "background_color": "#f6f7fb",
+  "theme_color": "#375ca8",
   "icons": [
     {
       "src": "/static/icon.svg",

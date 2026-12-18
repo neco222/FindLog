@@ -1,11 +1,15 @@
 name: Japanese APK
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ja/**', '.github/workflows/japanese-apk.yml', 'README.ja.md']
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - 'server/**'
+      - 'vendor-patches/**'
+      - 'ja/**'
+      - '.github/workflows/japanese-apk.yml'
 
 permissions:
   contents: read
@@ -15,78 +19,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync:
+  build:
     if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
-      changed: ${{ steps.sync.outputs.changed }}
-      commit: ${{ steps.sync.outputs.commit }}
-      code: ${{ steps.sync.outputs.code }}
-      version: ${{ steps.sync.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: 日本語版のバージョンを決定
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ja/version.sh
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
           package-manager-cache: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.12'
-      - name: 本家の変更を確認して日本語版を生成
-        id: sync
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -I -B -c 'import sys,runpy; sys.path.insert(0,"ja"); runpy.run_path("ja/prepare.py",run_name="__main__")'
-      - name: 表示とアップデートのテスト
-        if: steps.sync.outputs.changed == 'true'
-        run: |
-          python -B ja/web_tests.py .
-          javac -encoding UTF-8 -d "$RUNNER_TEMP" ja/update/ReleaseChecks*.java
-          java -cp "$RUNNER_TEMP" com.tagtracker.app.ReleaseChecksTest
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: steps.sync.outputs.changed == 'true'
-        with:
-          name: prepared-${{ github.run_id }}
-          path: ${{ runner.temp }}/prepared/
-          if-no-files-found: error
-          retention-days: 3
-          overwrite: true
-
-  build:
-    needs: sync
-    if: needs.sync.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: prepared-${{ github.run_id }}
-          path: ${{ runner.temp }}/prepared
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
           python-version: '3.13'
+      - name: 履歴、地図、アプリ内更新をテスト
+        run: |
+          python3 -m pip install --disable-pip-version-check fastapi==0.115.12 httpx==0.28.1 itsdangerous==2.2.0
+          python3 -B ja/free_tests.py .
+          python3 -B ja/history_tests.py .
+          for file in web/static/*.js; do node --check "$file"; done
+          javac -encoding UTF-8 -d "$RUNNER_TEMP" android/app/src/main/java/com/tagtracker/app/ReleaseChecks.java ja/update/ReleaseChecksTest.java
+          java -cp "$RUNNER_TEMP" com.tagtracker.app.ReleaseChecksTest
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: '8.11.1'
           cache-disabled: true
-      - name: 署名鍵を渡さずに APK をビルド
+      - name: 署名鍵を渡さずに main のソースから APK をビルド
         env:
-          CANDIDATE: ${{ needs.sync.outputs.commit }}
-          VERSION_NAME: ${{ needs.sync.outputs.version }}
-          VERSION_CODE: ${{ needs.sync.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: bash ja/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -97,23 +73,51 @@ jobs:
           overwrite: true
           compression-level: 0
 
+  ui:
+    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: 日本語フォントと UI テスト環境を準備
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.58.0
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+      - name: 架空のタグでデバイス一覧・移動履歴・期間指定を確認
+        run: python3 -B ja/ui_smoke.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: preview-${{ github.run_id }}
+          path: ${{ runner.temp }}/preview/*.png
+          if-no-files-found: warn
+          retention-days: 3
+          overwrite: true
+
   release:
-    needs: [sync, build]
-    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    needs: [build, ui]
+    if: github.repository == 'neco222/tag-tracker.JP' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.ui.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: write
     env:
-      CANDIDATE: ${{ needs.sync.outputs.commit }}
-      VERSION_NAME: ${{ needs.sync.outputs.version }}
-      VERSION_CODE: ${{ needs.sync.outputs.code }}
+      VERSION_NAME: ${{ needs.build.outputs.version }}
+      VERSION_CODE: ${{ needs.build.outputs.code }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: prepared-${{ github.run_id }}
-          path: ${{ runner.temp }}/prepared
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: compiled-${{ github.run_id }}

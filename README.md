@@ -1,10 +1,27 @@
 # Tag Tracker 日本語版
 
-[日本語ガイド](README.ja.md) ・ [日本語版 APK](https://github.com/neco222/tag-tracker.JP/releases/latest)
+[最新の APK をダウンロード](https://github.com/neco222/tag-tracker.JP/releases/latest/download/TagTracker-JP.apk) ・ [リリース一覧](https://github.com/neco222/tag-tracker.JP/releases) ・ [使い方と設定](README.ja.md)
 
-以下は本家の資料です。ダウンロード先とバージョンは本家のものです。
+Find Hub 対応タグの検出地点と時刻を保存し、持ち物の移動を地図で振り返るアプリです。Android 版は専用サーバーなしで利用できます。複数のタグや保存済みの全履歴を無料で確認できます。
 
----
+## v4.0 の使い方
+
+1. **マイデバイス**から持ち物を選ぶと、地図と最新の検出記録が最大 4 件表示されます。
+2. **すべて見る**を開くと、記録を新しい順にたどれます。**期間指定**で開始日時と終了日時を選べます。
+3. **設定**から Google アカウント、バックグラウンドでの確認間隔、履歴の保存先、アプリロック、更新を管理できます。
+
+以前の日本語版からは **設定 → アプリの更新 → 今すぐ更新を確認** で上書き更新できます。v4.0 からは日本語版を独立して開発し、本家の変更は自動で取り込みません。日本語版の新しいリリースは引き続きアプリから確認できます。
+
+このアプリは Google 非公式です。ご自身の持ち物にのみ使用してください。位置の取得や地図の表示には外部通信が必要です。住所を表示するときは最終検出地点の座標を Nominatim に送信します。[通信先と保存先](README.ja.md#外部サービスとの通信)を確認のうえご利用ください。
+
+[開発中のソース](https://github.com/neco222/tag-tracker.JP/tree/main) ・ [配布版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions/workflows/japanese-apk.yml)
+
+[Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker) と Leon Böttger 氏の [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) に基づく [GPL-3.0](LICENSE) の派生版です。
+
+<details>
+<summary>本家の README 原文（英語・参考資料）</summary>
+
+以下は日本語版の変更を加える前の説明です。配布先、署名方法、画面構成、外部通信については上記の日本語版ガイドをご参照ください。
 
 # Tag Tracker
 
@@ -202,3 +219,5 @@ Provided **"AS IS", without warranty**. See [LEGAL.md](LEGAL.md) for the full te
 ## License
 
 GPL-3.0, the same license as GoogleFindMyTools, which this project builds on. Full credit to Leon Böttger.
+
+</details>

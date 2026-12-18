@@ -26,14 +26,18 @@ by the owner of the tracker**, to keep track of **their own property**.
 Tracking a person without consent is illegal in many places and is **strictly not a supported use.**
 If a tracker is lost or stolen, use the location with the **police** — do not confront anyone yourself.
 
-## Privacy — your data stays yours
-- Your location history is stored **on your phone** and, if you enable it, in **your own Google Drive**.
-- The Japanese app does not need a developer server. Google supplies Find Hub data. The map loads Leaflet from cdnjs and tiles from map providers. Address lookup sends the latest point's coordinates to Nominatim. GitHub serves update checks and APKs.
-- Your Google sign-in tokens stay **on your device**. Map tiles are fetched from public map providers
-  (OpenStreetMap / Google) to draw the map.
-- Uninstalling the app removes its on-phone data. Your Drive copy remains in your Drive until you delete it.
+## Privacy and data storage in the Japanese edition
+
+- The Android app stores history and Google sign-in tokens on your device. It needs no developer-operated server. The optional web app stores data on your own server.
+- The app contacts Google to retrieve Find Hub reports. If you enable Drive backup, the app copies history to your chosen destination. Removing the Android app deletes its local data and leaves your Drive files intact.
+- Leaflet 1.9.4 is bundled locally. The map requests tiles for the visible area from Google by default, or from the provider you choose. The other providers are OpenStreetMap and Esri.
+- To show an address, the app sends the selected tag's latest known coordinates to Nominatim. Opening directions sends the destination to Google Maps. Check the recipient before sharing a location or exporting history.
+- Android contacts GitHub for Japanese release checks and APK downloads. There is no automatic import of changes from the original project.
 
 ## Open-source & attribution
+
+- The Japanese edition is a derivative of [Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker). Each release links to its corresponding source.
+- [Leaflet](https://leafletjs.com/) is distributed under the [BSD 2-Clause License](web/static/leaflet/LICENSE).
 - Tag Tracker is licensed under the **GNU GPL v3.0** (see `LICENSE`).
 - It builds on **GoogleFindMyTools** by Leon Böttger, also GPL-3.0. Full credit and thanks to that project.
 - Because it is GPL, you are free to inspect, modify, and share the source. If you distribute it, you must

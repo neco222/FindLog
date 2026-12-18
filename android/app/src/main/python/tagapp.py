@@ -417,6 +417,13 @@ def history_json(device_id: str, start: int, end: int) -> str:
     return json.dumps({"points": db.get_history(device_id, int(start), int(end))})
 
 
+def history_page_json(device_id: str, start: int, end: int, limit: int = 50,
+                      before_ts: int = 0, before_id: int = 0) -> str:
+    from server import db
+    return json.dumps(db.get_history_page(device_id, int(start), int(end), int(limit),
+                                          int(before_ts), int(before_id)))
+
+
 def rename(device_id: str, name: str):
     from server import db
     db.rename_device(device_id, name.strip() or "Tag", None)

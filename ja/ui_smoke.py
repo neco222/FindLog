@@ -1,0 +1,191 @@
+"""Exercise the APK's actual map pages in Chrome with a simulated Native bridge.
+
+Requires Playwright and Chrome/Chromium. UI_OFFLINE=1 skips map tile requests.
+No account, geolocation permission, or production device data is used.
+"""
+from datetime import datetime, timedelta, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from threading import Thread
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect, sync_playwright
+
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+OUT = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "preview"
+JST = timezone(timedelta(hours=9))
+
+# Fictional Tokyo Station area devices and a route, newest first. Use unique ids
+# to emulate the same stable pagination cursor as the phone's SQLite query.
+FIXTURE = """
+(() => {
+  const now = Math.floor(Date.now()/60000)*60 - 120;
+  const places = [
+    ['車のキー', 35.68116,139.76671,0],
+    ['黒い財布', 35.67854,139.76073,11],
+    ['旅行バッグ',35.68337,139.75873,28],
+    ['Galaxy Buds',35.67901,139.77398,56],
+    ['Moto Tag',35.68516,139.77196,133]
+  ];
+  const devices = places.map(([name,lat,lon,minutes],i)=>({
+    id:'test-'+i, name, last_lat:lat, last_lon:lon, last_accuracy:32,
+    last_seen_ts:now-minutes*60, last_ts:now-minutes*60, point_count:60
+  }));
+  const route = [
+    [35.68116,139.76671,'東京駅 丸の内中央口'], [35.68145,139.76550,'東京駅前広場'],
+    [35.68154,139.76435,'行幸通り'], [35.68178,139.76232,'丸の内仲通り'],
+    [35.68218,139.76036], [35.68299,139.75942], [35.68449,139.76029],
+    [35.68625,139.76121], [35.68563,139.76477], [35.68512,139.76751],
+    [35.68394,139.76733], [35.68353,139.77070], [35.68198,139.77028],
+    [35.67961,139.76943], [35.67825,139.76832], [35.67695,139.76717],
+    [35.67535,139.76574], [35.67720,139.76159], [35.67944,139.76263]
+  ];
+  const records = (deviceId, start, end) => {
+    const d = devices.find(it=>it.id===deviceId);
+    return Array.from({length:60}, (_,i)=>{
+      const pos = i<4 ? i : 3+(i-3)*(route.length-4)/56;
+      const a = route[Math.floor(pos)], b = route[Math.ceil(pos)];
+      const at = k=>a[k]+(b[k]-a[k])*(pos%1);
+      return {id:60-i, ts:d.last_ts-i*900, lat:at(0)+d.last_lat-places[0][1],
+        lon:at(1)+d.last_lon-places[0][2], accuracy:32-i%8, is_own_report:i%3===0?1:0,
+        semantic_name: i<4 && d===devices[0] ? a[2] : null};
+    }).filter(r=>r.ts>=start && r.ts<=end);
+  };
+  window.Native = {
+    devices:()=>JSON.stringify({devices, guard:false,
+      poller:{enabled:true,running:false,interval_minutes:15,last_run:now},
+      backup:{enabled:false}}),
+    historyPage(id,start,end,limit,ts=0,key=0){
+      const all=records(id,start,end);
+      const rows=all.filter(p=>!key || p.ts<ts || (p.ts===ts && p.id<key));
+      return JSON.stringify({points:rows.slice(0,limit),total:all.length,more:rows.length>limit});
+    },
+    history:(id,start,end)=>JSON.stringify({points:records(id,start,end).reverse()}),
+    openSettings(){window.settingsOpened=true}
+  };
+  window.fixtureTime=now;
+})();
+"""
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def capture(page, name):
+    # Leaflet tiles are decorative for these interaction tests. A provider
+    # outage may leave a blank background; it must not block testing the logs.
+    page.evaluate("document.fonts.ready.then(()=>true)")
+    try:
+        page.wait_for_function("""() => {
+          const tiles = [...document.querySelectorAll('#map img.leaflet-tile')];
+          return tiles.length > 0 && tiles.every(img=>img.complete &&
+                 (!img.naturalWidth || +getComputedStyle(img).opacity > 0.98));
+        }""", timeout=5000)
+    except PlaywrightTimeout:
+        print(f"Tile request still pending at {name}")
+    page.wait_for_function("""() => !document.getAnimations().some(
+        a=>a.playState==='running' && Number.isFinite(a.effect.getTiming().iterations))""",
+        timeout=4000)
+    page.screenshot(path=OUT / (name + ".png"), animations="disabled")
+    page.evaluate("""() => {
+      for (const id of ['layout','scroll','sheet']) {
+        const elem=document.getElementById(id);
+        if (elem.scrollWidth > elem.clientWidth + 1)
+          throw Error(id + ' has horizontal overflow');
+      }
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      const map=rect('map'), sheet=rect('sheet');
+      if(map.height < 80 || map.width < 120 || sheet.height < 180)
+        throw Error('Map or list is clipped');
+      if(innerWidth>=720 && sheet.right>map.left+1)
+        throw Error('Fold view should use two separate panes');
+    }""")
+
+
+def exercise(page, url):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script(script=FIXTURE)
+    page.route("https://nominatim.openstreetmap.org/**", lambda r: r.fulfill(
+        json={"display_name": "東京都千代田区丸の内"}, headers={"Access-Control-Allow-Origin": "*"}))
+    if os.environ.get("UI_OFFLINE") == "1":
+        page.route("https://*.google.com/**", lambda r: r.abort())
+        page.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
+    page.goto(url, wait_until="domcontentloaded")
+    layout = page.locator("#layout")
+    devices = page.locator("#devices .device")
+    expect(layout).to_have_attribute("data-page", "list")
+    expect(devices).to_have_count(5)
+    expect(page.locator("#map .pin")).to_have_count(5)
+    capture(page, "list")
+
+    devices.filter(has_text="車のキー").click()
+    expect(layout).to_have_attribute("data-page", "detail")
+    expect(page.locator("#recent .log")).to_have_count(4)
+    expect(page.locator("#name")).to_have_text("車のキー")
+    expect(page.locator("#map .pin-live")).to_have_count(1)
+    expect(page.locator("#recent .line1").first).to_have_text("東京駅 丸の内中央口")
+    expect(page.locator("#recent .line1").last).to_have_text("丸の内仲通り")
+    capture(page, "detail")
+    page.locator("#handle").click()
+    capture(page, "expanded")
+
+    page.locator("#detail [data-act=history]").click()
+    expect(layout).to_have_attribute("data-page", "history")
+    logs = page.locator("#logs .log")
+    expect(logs).to_have_count(50)
+    expect(page.locator("#scrub")).to_have_attribute("max", "59")
+    capture(page, "history")
+    page.set_viewport_size({"width": 825, "height": 905})
+    capture(page, "fold")
+    page.locator("#moreLogs").click()
+    expect(logs).to_have_count(60)
+    expect(page.locator("#moreLogs")).to_be_hidden()
+
+    page.set_viewport_size({"width": 390, "height": 954})
+    page.locator("#ranges [data-h=custom]").click()
+    newest = datetime.fromtimestamp(page.evaluate("window.fixtureTime"), JST)
+    # Exactly three records, with space for minute rounding on either side.
+    page.locator("#from").fill((newest-timedelta(minutes=35)).strftime("%Y-%m-%dT%H:%M"))
+    page.locator("#to").fill((newest+timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M"))
+    capture(page, "filter")
+    page.locator("#dateForm button[type=submit]").click()
+    expect(logs).to_have_count(3)
+    expect(page.locator("#moreLogs")).to_be_hidden()
+    page.set_viewport_size({"width": 320, "height": 784})
+    capture(page, "narrow")
+    page.locator("nav [data-act=list]").click()
+    expect(layout).to_have_attribute("data-page", "list")
+    devices.filter(has_text="黒い財布").click()
+    expect(page.locator("#name")).to_have_text("黒い財布")
+    expect(page.locator("#recent .log")).to_have_count(4)
+    page.locator("nav [data-act=settings]").click()
+    page.wait_for_function("() => window.settingsOpened === true")
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    handler = partial(Handler, directory=str(WEB))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        chrome = shutil.which("google-chrome") or shutil.which("chromium")
+        browser = pw.chromium.launch(executable_path=chrome, headless=True)
+        page = browser.new_page(locale="ja-JP", timezone_id="Asia/Tokyo", is_mobile=True,
+                                has_touch=True, device_scale_factor=2,
+                                viewport={"width": 390, "height": 954})
+        try:
+            exercise(page, f"http://127.0.0.1:{server.server_port}/")
+            print("Device list, history, pagination, filtering and adaptive layout passed")
+        except Exception:
+            page.screenshot(path=OUT / "failure.png")
+            raise
+        finally:
+            browser.close()
+            server.shutdown()

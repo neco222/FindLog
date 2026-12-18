@@ -1,9 +1,5 @@
 {
-  "base": "v3.23",
-  "code": 4,
+  "base": "v4.0",
   "edition": "community",
-  "overlay": "00a7b92f598a60d03d815d43fff3eb5c7a023474",
-  "upstream": "a0651df0b51deef6fba3df913116cf07ab7259ea",
-  "vendor": "d46e9528578015b51d3b84dd91bf8f16e9ab850f",
-  "version": "v3.23-jp.4"
+  "vendor": "d46e9528578015b51d3b84dd91bf8f16e9ab850f"
 }

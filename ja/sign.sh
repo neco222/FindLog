@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# This script runs on a new runner and never executes the upstream Gradle build.
+# This script runs on a new runner and never executes the Gradle build.
 set -euo pipefail
 umask 077
 trap 'echo "::error::APK signing check failed on line $LINENO" >&2' ERR
