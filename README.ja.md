@@ -18,13 +18,19 @@
 
 `git clone --branch ja https://github.com/neco222/tag-tracker.JP.git` で日本語版のソースを取得します。サーバーのセットアップは同梱の本家 README の手順を利用してください。PC または自分のサーバーで動かす構成です。GitHub Pages 上に位置履歴やログイン情報を公開しないでください。Android 版には同じ地図が同梱され、サーバーは不要です。
 
+## 管理者の初回設定
+
+1. フォークの [Actions](https://github.com/neco222/tag-tracker.JP/actions) でワークフローを有効にします。
+2. 日本語版専用の署名鍵を用意し、[Actions のシークレット作成画面](https://github.com/neco222/tag-tracker.JP/settings/secrets/actions/new) で名前を `JP_SIGNING_BUNDLE` にして登録します。アプリ利用者にはこの操作は不要です。既存の鍵を新しい鍵で上書きしないでください。
+3. [Japanese APK](https://github.com/neco222/tag-tracker.JP/actions/workflows/android.yml) で **Run workflow** を選び、`main` で実行します。次回以降は定期実行されます。
+
 ## 自動同期と配布
 
 - 管理用の `main` に日本語化ツールと専用のワークフローを置いています。GitHub の「Sync fork」で本家のワークフローを上書きしないでください。実際に配布する翻訳済みコードは `ja` とリリースタグにあります。
 - 毎時 17 分（UTC）と手動実行、管理コードの変更時に本家 main を確認します。未リリースの変更も対象です。本家 SHA と管理コードが公開済みの組み合わせならビルドを省略します。GitHub の実行待ちや長期間の活動停止により遅延・停止する場合があります。再開する場合は Actions の **Japanese APK** を有効にし、main を指定して **Run workflow** を実行します。
 - 既存の訳は `ja/android.json`・`ja/extra.json`・`ja/web.json`・`ja/python_ja.py` にあります。新規の標準的な Java UI、文字列リソース、HTML、JavaScript の表示文は差分抽出し、必要時だけ英日翻訳モデルを実行します。結果は生成ブランチの `ja/cache.json` に保存し、手修正した辞書を優先します。動的な文言や Python の新規エラーなどは手作業での追加が必要なことがあります。
 - 英日モデルは Argos Translate の en_ja 1.1 で、GitHub ランナー上の CTranslate2 で推論します。外部の有料翻訳 API キーは不要です。翻訳検証や更新機能の組み込みに失敗したときは処理を中止します。表示内容の正確性は保証できません。
-- ビルドは署名鍵にアクセスできない別ジョブです。署名ジョブだけがリポジトリの Actions secret `JP_SIGNING_BUNDLE` を使用します。中身は alias `tagtracker-jp` の PKCS12 全体の Base64 です。秘密情報はファイル全体です。リポジトリやログに書かず、手元のバックアップを厳重に保管してください。鍵が未設定の場合や前回公開した証明書と異なる場合には公開できません。
+- ビルドは署名鍵にアクセスできない別ジョブです。署名ジョブだけがリポジトリの Actions secret `JP_SIGNING_BUNDLE` を使用します。端末上で作成した `ttjp1` 形式（PKCS8 と X.509 の組）または alias `tagtracker-jp` の PKCS12 全体の Base64 を指定します。秘密情報はファイル全体です。リポジトリやログに書かず、手元のバックアップを厳重に保管してください。鍵が未設定の場合や前回公開した証明書と異なる場合には公開できません。
 - `ja/build.json` に本家と依存ライブラリのコミット、管理ブランチのコミット、バージョンが記録されます。バージョン末尾の `-jp.N` の N と Android の versionCode は同じ整数です。端末でダウンロード時にサイズ、SHA-256、アプリ ID、バージョン、署名を検証します。
 - 本家のコードは自動で取り込まれます。ビルド検証だけでその安全性は保証できません。更新内容と本家の差分を確認後にインストールしてください。
 

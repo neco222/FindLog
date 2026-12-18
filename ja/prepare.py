@@ -115,7 +115,7 @@ def prepare(control, repo, output, remote, run, published, translator=translate)
                      ("server/", "データ処理"), ("vendor-patches/", "通信処理"))
                       if any(f.startswith(prefix) for f in files)]
         changes = "変更された箇所　" + ("、".join(categories) or "その他のファイル") + "。\n"
-    elif not previous:
+    elif not previous.get("version"):
         changes = "アプリと Web 画面を日本語化しました。更新通知から APK を取得できます。\n"
     else:
         changes = "日本語版の独自機能または翻訳を更新しました。\n"
