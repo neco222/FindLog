@@ -4,7 +4,7 @@
 
 FindLog は Google の Find Hub に対応したタグの検出時刻と位置を記録します。複数のタグを登録して、保存した全期間の履歴を無料で確認できます。
 
-[FindLog.apk をダウンロード](https://github.com/neco222/tag-tracker.JP/releases/latest/download/FindLog.apk) ・ [更新内容](https://github.com/neco222/tag-tracker.JP/releases) ・ [使い方と設定](README.ja.md) ・ [Web 版のセットアップ](README.ja.md#web-版)
+[FindLog.apk をダウンロード](https://github.com/neco222/FindLog/releases/latest/download/FindLog.apk) ・ [更新内容](https://github.com/neco222/FindLog/releases) ・ [使い方と設定](README.ja.md) ・ [Web 版のセットアップ](README.ja.md#web-版)
 
 ## 地図で移動をたどる
 
@@ -35,6 +35,6 @@ FindLog は Google 非公式のクライアントです。自分の持ち物か�
 
 ## 開発とライセンス
 
-[開発中のソース](https://github.com/neco222/tag-tracker.JP/tree/main) ・ [配布版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja) ・ [ビルド履歴](https://github.com/neco222/tag-tracker.JP/actions) ・ [署名と配布の仕組み](README.ja.md#開発と配布)
+[開発中のソース](https://github.com/neco222/FindLog/tree/main) ・ [配布版のソース](https://github.com/neco222/FindLog/tree/ja) ・ [ビルド履歴](https://github.com/neco222/FindLog/actions) ・ [署名と配布の仕組み](README.ja.md#開発と配布)
 
 FindLog は [Tag Tracker](https://github.com/Shekh-Muhsen/tag-tracker) と Leon Böttger 氏の [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools) に基づき、[GNU GPL v3.0](LICENSE) で公開しています。地図の描画には [Leaflet 1.9.4](web/static/leaflet/LICENSE) を同梱しています。

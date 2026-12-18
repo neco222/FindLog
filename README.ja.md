@@ -1,6 +1,6 @@
 # FindLog の使い方
 
-[最新の APK](https://github.com/neco222/tag-tracker.JP/releases/latest/download/FindLog.apk) ・ [更新内容](https://github.com/neco222/tag-tracker.JP/releases) ・ [配布版のソース](https://github.com/neco222/tag-tracker.JP/tree/ja)
+[最新の APK](https://github.com/neco222/FindLog/releases/latest/download/FindLog.apk) ・ [更新内容](https://github.com/neco222/FindLog/releases) ・ [配布版のソース](https://github.com/neco222/FindLog/tree/ja)
 
 FindLog では複数のタグや、端末に保存したすべての履歴を無料で確認できます。Android 版は単体で動作します。専用サーバーを用意する必要はありません。
 
@@ -73,7 +73,7 @@ Git、Python 3.11 以降、初回の Google ログイン用に Chrome を用意�
 ### Linux・macOS
 
 ```sh
-git clone https://github.com/neco222/tag-tracker.JP.git FindLog
+git clone https://github.com/neco222/FindLog.git
 cd FindLog
 sh setup.sh
 .venv/bin/python -m server.manage adduser myname
@@ -84,7 +84,7 @@ TT_HOST=127.0.0.1 .venv/bin/python -m server
 ### Windows PowerShell
 
 ```powershell
-git clone https://github.com/neco222/tag-tracker.JP.git FindLog
+git clone https://github.com/neco222/FindLog.git
 cd FindLog
 .\setup.ps1
 .\.venv\Scripts\python -m server.manage adduser myname
@@ -124,12 +124,18 @@ Web 版では、rclone を設定するとデータベースの複製と月別 CS
 
 ## 開発と配布
 
-FindLog は `main` で開発します。[GitHub Actions](https://github.com/neco222/tag-tracker.JP/actions) は対象ファイルの変更を `main` にプッシュしたとき、または `main` を指定して手動実行したときに動作します。配布に使うコミットは `ja` ブランチと各リリースタグから確認できます。
+FindLog は `main` で開発します。[GitHub Actions](https://github.com/neco222/FindLog/actions) は対象ファイルの変更を `main` にプッシュしたとき、または `main` を指定して手動実行したときに動作します。配布に使うコミットは `ja` ブランチと各リリースタグから確認できます。
 
-- `ja/build.json` に基本バージョンと GoogleFindMyTools の固定コミットを記録します。`v4.0-jp.N` の末尾の整数は Android の `versionCode` と同じです。
+- `ja/build.json` に基本バージョンと GoogleFindMyTools の固定コミットを記録します。`v4.1-jp.N` の末尾の整数は Android の `versionCode` と同じです。
 - 署名鍵はビルドジョブに渡しません。自動署名にはリポジトリの Actions シークレット `JP_SIGNING_BUNDLE` に初回と同じ署名鍵を登録します。鍵のバックアップは非公開で保管し、ソースやログに含めないでください。
 - シークレットが未登録の場合は、管理者が手元で同じ鍵を使って署名し、公開用の署名データだけを `signing-certificate` ブランチに渡します。署名が確認できなければ配布を中止します。
 - 端末ではダウンロードした APK のサイズ、SHA-256、アプリ ID、バージョン、署名を検証します。
+
+### 旧版からの更新を維持するには
+
+旧版は旧リポジトリの URL から GitHub の転送をたどり、互換用の `TagTracker-JP.apk` を取得します。転送が切れるため、同じアカウントで旧リポジトリ名 `tag-tracker.JP` を再利用しないでください。新規インストールには `FindLog.apk` を使います。
+
+[更新経路の確認](https://github.com/neco222/FindLog/actions/workflows/update-compatibility.yml) を手動実行すると、新旧の更新先から同じ署名済み APK が取得できるかを調べられます。リリースの作成や変更は行いません。
 
 ## 注意とライセンス
 
