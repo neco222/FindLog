@@ -33,11 +33,6 @@ def _status_path():
     return DATA_DIR / "app_status.json"
 
 
-def _license_path():
-    from server.config import DATA_DIR
-    return DATA_DIR / "license.json"
-
-
 def _atomic_write(path, text: str):
     """Write so a crash or a killed background worker can never leave a half-written file.
     We write a temp file, flush it all the way to disk, then rename it over the target — a
@@ -68,44 +63,6 @@ def _save_status(**kw):
         s = _load_status()
         s.update(kw)
         _atomic_write(_status_path(), json.dumps(s))
-
-
-# ---------- license storage ----------
-# The license lives in its OWN file, written only when the user activates or clears it. It is
-# deliberately kept out of app_status.json, which the background worker rewrites constantly —
-# that churn used to corrupt or overwrite the saved key, losing an activation that had succeeded.
-
-def _load_license() -> dict:
-    # Once the dedicated file exists it is the single source of truth — even when empty (a cleared
-    # license), so we must NOT fall back to the legacy copy and resurrect a removed key.
-    if _license_path().exists():
-        return _read_json(_license_path())
-    # First run on a build that has this file: migrate the key out of the old app_status.json.
-    s = _load_status()
-    if s.get("license_key"):
-        lic = {"license_key": s.get("license_key"),
-               "license_activated": int(s.get("license_activated", 0) or 0)}
-        try:
-            _save_license(lic)
-            _strip_legacy_license()
-        except Exception:
-            pass
-        return lic
-    return {}
-
-
-def _save_license(lic: dict):
-    _atomic_write(_license_path(), json.dumps(lic))
-
-
-def _strip_legacy_license():
-    """Remove the key from the old location so app_status.json churn can never bring it back."""
-    with _file_lock:
-        s = _load_status()
-        if "license_key" in s or "license_activated" in s:
-            s.pop("license_key", None)
-            s.pop("license_activated", None)
-            _atomic_write(_status_path(), json.dumps(s))
 
 
 # ---------- account ----------
@@ -263,6 +220,11 @@ def set_drive_default(on: bool):
     _save_status(drive_default=bool(on))
 
 
+def set_drive_full_history(enabled: bool):
+    # Installing an update must never expand the set of uploaded locations.
+    _save_status(jp_drive_all=bool(enabled))
+
+
 def drive_status_json() -> str:
     """Quick (no network) summary so the user can SEE their data is going to Drive:
     which folder, when it last synced, how many locations are stored, and what gets synced."""
@@ -272,17 +234,12 @@ def drive_status_json() -> str:
         total = db.location_count()
     except Exception:
         total = 0
-    pro = False
-    try:
-        pro = license_state()["licensed"]
-    except Exception:
-        pass
     return json.dumps({
         "on": bool(s.get("drive_default")),
         "folder": "TagTracker / history",
         "last_sync": int(s.get("drive_default_last") or 0),
         "locations": total,
-        "scope": "全期間の履歴" if pro else "直近 24 時間の履歴（無料版）",
+        "scope": "全期間の履歴" if s.get("jp_drive_all", False) else "直近 24 時間の履歴",
         "error": s.get("drive_default_error") or None,
     })
 
@@ -367,14 +324,13 @@ def drive_default_upload() -> str:
     except Exception as e:
         raise RuntimeError("Google ドライブへのアクセスが拒否されました。非公式のログイン方法ではアクセスできない場合があります。設定画面からドライブのファイルを手動で指定してください。詳細　" + str(e))
 
-    # Free tier: back up only the last 1 day, as one small file. Pro: full chunked history.
-    if not license_state()["licensed"]:
+    if not _load_status().get("jp_drive_all", False):
         floor = int(time.time()) - 24 * 3600
         tmp = str(DATA_DIR / "recent-1day.csv.gz")
         db.export_csv(tmp, None, floor, 2 ** 40, gz=True)
         client.upload(tmp, "recent-1day.csv.gz", folder, content_type="application/gzip")
         _save_status(drive_default_last=int(time.time()), drive_default_error=None)
-        return "直近 24 時間の履歴を同期しました（無料版）"
+        return "直近 24 時間の履歴を同期しました"
 
     total = db.location_count()
     nchunks = max(1, (total + CHUNK_ROWS - 1) // CHUNK_ROWS)
@@ -439,55 +395,11 @@ def record_backup(error: str | None):
 
 # ---------- data for the map UI (same shapes as the web server's API) ----------
 
-def set_phone_id(phone_id: str):
-    _save_status(phone_id=phone_id)
-
-
-def license_state(phone_id: str = "") -> dict:
-    from server import license as lic
-    if not phone_id:
-        phone_id = _load_status().get("phone_id", "")
-    licd = _load_license()
-    key = licd.get("license_key")
-    if not key:
-        return {"licensed": False, "tags": lic.FREE_TAGS, "free_hours": lic.FREE_HISTORY_HOURS,
-                "reason": "", "expiry": 0}
-    r = lic.verify(key, phone_id, licd.get("license_activated", 0))
-    r["free_hours"] = lic.FREE_HISTORY_HOURS
-    return r
-
-
-def set_license(key: str, phone_id: str) -> str:
-    from server import license as lic
-    key = (key or "").strip()
-    now = int(time.time())
-    r = lic.verify(key, phone_id, now)  # start the clock at 'now' for duration keys
-    if r["licensed"]:
-        prev = _load_license()
-        # Re-entering the SAME key keeps its original activation (doesn't restart the clock).
-        activated = prev.get("license_activated", 0) if prev.get("license_key") == key and prev.get("license_activated") else now
-        _save_license({"license_key": key, "license_activated": int(activated)})
-        r = lic.verify(key, phone_id, activated)
-    return json.dumps(r)
-
-
-def clear_license():
-    _save_license({})
-    _strip_legacy_license()
-
-
-def devices_json(interval_minutes: int, backup_enabled: bool, parked: bool = False, phone_id: str = "") -> str:
-    from server import db, license as lic
+def devices_json(interval_minutes: int, backup_enabled: bool, parked: bool = False) -> str:
+    from server import db
     s = _load_status()
-    info = license_state(phone_id)
-    devices = db.get_devices()
-    if not info["licensed"]:
-        # Free tier: only the first tag is usable; mark the rest as locked (Pro).
-        for i, d in enumerate(devices):
-            d["locked"] = i >= lic.FREE_TAGS
     return json.dumps({
-        "devices": devices,
-        "license": info,
+        "devices": db.get_devices(),
         "guard": bool(parked),
         "poller": {"enabled": True, "running": bool(s.get("running")), "last_run": s.get("last_run"),
                    "last_error": s.get("last_error"), "interval_minutes": interval_minutes},
@@ -500,14 +412,9 @@ def devices_json(interval_minutes: int, backup_enabled: bool, parked: bool = Fal
     })
 
 
-def history_json(device_id: str, start: int, end: int, phone_id: str = "") -> str:
-    from server import db, license as lic
-    info = license_state(phone_id)
-    if not info["licensed"]:
-        # Free tier: only the last 24h of history.
-        floor = int(time.time()) - lic.FREE_HISTORY_HOURS * 3600
-        start = max(int(start), floor)
-    return json.dumps({"points": db.get_history(device_id, int(start), int(end)), "licensed": info["licensed"]})
+def history_json(device_id: str, start: int, end: int) -> str:
+    from server import db
+    return json.dumps({"points": db.get_history(device_id, int(start), int(end))})
 
 
 def rename(device_id: str, name: str):

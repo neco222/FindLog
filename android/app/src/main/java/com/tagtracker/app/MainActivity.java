@@ -89,9 +89,6 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9);
         }
         if (!TagApp.prefs(this).getBoolean(TagApp.KEY_PAUSED, false)) PollWorker.schedule(this);
-        new Thread(() -> {
-            try { TagApp.py(this).callAttr("set_phone_id", TagApp.deviceId(this)); } catch (Exception ignored) {}
-        }).start();
         maybeRestoreFromDrive();
         if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_CHECK_UPDATE, false)) {
             // Opened from the "update available" notification: show the install dialog right away.
@@ -110,13 +107,7 @@ public class MainActivity extends Activity {
             return TagApp.py(MainActivity.this).callAttr(
                     "devices_json", TagApp.intervalMinutes(MainActivity.this),
                     DriveBackup.enabled(MainActivity.this),
-                    TagApp.prefs(MainActivity.this).getBoolean(TagApp.KEY_GUARD, false),
-                    TagApp.deviceId(MainActivity.this)).toString();
-        }
-
-        @JavascriptInterface
-        public void openLicense() {
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, LicenseActivity.class)));
+                    TagApp.prefs(MainActivity.this).getBoolean(TagApp.KEY_GUARD, false)).toString();
         }
 
         @JavascriptInterface
@@ -145,8 +136,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String history(String deviceId, long start, long end) {
-            return TagApp.py(MainActivity.this).callAttr("history_json", deviceId, start, end,
-                    TagApp.deviceId(MainActivity.this)).toString();
+            return TagApp.py(MainActivity.this).callAttr("history_json", deviceId, start, end).toString();
         }
 
         @JavascriptInterface
@@ -253,7 +243,6 @@ public class MainActivity extends Activity {
         menu.add(0, 2, 0, "再読み込み");
         menu.add(0, 3, 0, "初期設定と各種設定");
         menu.add(0, 6, 0, "バッテリーと動作状況");
-        menu.add(0, 5, 0, "Tag Tracker Pro");
         menu.add(0, 7, 0, "更新を確認");
         menu.add(0, 4, 0, "ヘルプ");
         return true;
@@ -274,9 +263,6 @@ public class MainActivity extends Activity {
                 return true;
             case 4:
                 startActivity(new Intent(this, HelpActivity.class));
-                return true;
-            case 5:
-                startActivity(new Intent(this, LicenseActivity.class));
                 return true;
             case 6:
                 startActivity(new Intent(this, BatteryActivity.class));
@@ -307,9 +293,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, LockActivity.class));
             return;
         }
-        // Coming back to the map (e.g. after unlocking Pro on the License screen): re-check the
-        // license so a just-activated key takes effect immediately, instead of the page keeping its
-        // stale "free" state and bouncing every tag tap to the license window until an app restart.
+        // Reload device data after returning from settings.
         if (web != null) {
             web.evaluateJavascript("window.__ttRefresh && window.__ttRefresh();", null);
         }

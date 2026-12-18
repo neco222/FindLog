@@ -28,7 +28,7 @@ If a tracker is lost or stolen, use the location with the **police** — do not 
 
 ## Privacy — your data stays yours
 - Your location history is stored **on your phone** and, if you enable it, in **your own Google Drive**.
-- The app has **no servers of its own** and sends **no data to the developer or any third party.**
+- The Japanese app does not need a developer server. Google supplies Find Hub data. The map loads Leaflet from cdnjs and tiles from map providers. Address lookup sends the latest point's coordinates to Nominatim. GitHub serves update checks and APKs.
 - Your Google sign-in tokens stay **on your device**. Map tiles are fetched from public map providers
   (OpenStreetMap / Google) to draw the map.
 - Uninstalling the app removes its on-phone data. Your Drive copy remains in your Drive until you delete it.

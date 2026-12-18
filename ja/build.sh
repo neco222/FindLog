@@ -14,6 +14,7 @@ git -C vendor/GoogleFindMyTools checkout -q --detach FETCH_HEAD
 for patch in vendor-patches/*.patch; do
   git -C vendor/GoogleFindMyTools apply "$PWD/$patch"
 done
+python3 -B ja/free_tests.py .
 cd android
 gradle --no-daemon :app:assembleRelease
 cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned.apk"

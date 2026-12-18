@@ -65,19 +65,6 @@ public class TagApp extends Application {
         return prefs(ctx).getInt(KEY_BACKUP_MINUTES, 60);
     }
 
-    /** Stable per-install id used to bind a license key to one phone.
-     *  Stored in SharedPreferences so it SURVIVES app updates (unlike ANDROID_ID, which changes
-     *  when the signing key changes). Only resets on uninstall / clear-data. */
-    static String deviceId(Context ctx) {
-        SharedPreferences p = prefs(ctx);
-        String id = p.getString("device_uuid", null);
-        if (id == null || id.isEmpty()) {
-            id = "TT-" + java.util.UUID.randomUUID().toString().substring(0, 13).toUpperCase();
-            p.edit().putString("device_uuid", id).apply();
-        }
-        return id;
-    }
-
     // ---------- app lock ----------
 
     static boolean hasAppLock(Context ctx) {

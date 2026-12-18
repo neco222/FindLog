@@ -5,6 +5,9 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import free_android
+import free_data
+import free_web
 import python_ja
 import web_ja
 from update import apply_update
@@ -116,6 +119,9 @@ def render(root, repo, cache, translate):
     android(root, cache)
     web_ja.apply(root, cache)
     python_ja.apply(root)
+    free_android.apply(root)
+    free_data.apply(root)
+    free_web.apply(root)
     for path in [*root.glob("server/*.py"), *(root / SOURCE / "python").rglob("*.py")]:
         compile(path.read_bytes(), str(path), "exec")
     for path in (root / SOURCE).rglob("*.xml"):

@@ -83,6 +83,7 @@ def prepare(control, repo, output, remote, run, published, translator=translate)
             shutil.rmtree(dest)
         shutil.copytree(control / name, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(control / "README.ja.md", work / "README.ja.md")
+    state["edition"] = "community"
     readme = work / "README.md"
     readme.write_text(f"# Tag Tracker 日本語版\n\n[日本語ガイド](README.ja.md) ・ [日本語版 APK](https://github.com/{repo}/releases/latest)\n\n"
                       "以下は本家の資料です。ダウンロード先とバージョンは本家のものです。\n\n---\n\n"
@@ -109,7 +110,10 @@ def prepare(control, repo, output, remote, run, published, translator=translate)
     git(control, "update-ref", "refs/heads/ja", commit)
     git(control, "bundle", "create", str(output / "candidate.bundle"), "refs/heads/ja")
     changes = ""
-    if previous.get("upstream") and previous["upstream"] != rev:
+    if previous.get("edition") != "community":
+        changes = ("日本語版では購入キーなしで複数のタグと全期間の保存済み履歴、期間指定、ガードモードを使えます。"
+                   "標準の Google ドライブ同期には期間選択を追加しました。初期設定は直近 24 時間です。\n")
+    elif previous.get("upstream") and previous["upstream"] != rev:
         files = git(control, "diff", "--name-only", previous["upstream"], rev).splitlines()
         categories = [label for prefix, label in (("android/", "Android アプリ"), ("web/", "地図・Web 画面"),
                      ("server/", "データ処理"), ("vendor-patches/", "通信処理"))
@@ -121,9 +125,10 @@ def prepare(control, repo, output, remote, run, published, translator=translate)
         changes = "日本語版の独自機能または翻訳を更新しました。\n"
     notes = (f"Tag Tracker 日本語版 {version}\n\n" + changes +
              f"本家 {tag} を含む main（{rev[:12]}）を取り込みました。\n"
+             + f"対応ソース https://github.com/{repo}/tree/{commit}\n"
              + (f"新しい表示文 {len(cache) - before} 件を自動翻訳しました。\n" if len(cache) > before else "")
              + "\n初回は TagTracker-JP.apk をインストールしてください。本家とは別アプリです。"
-             "本家 Android 無料版の制限（タグ 1 個・直近 24 時間）を維持しています。"
+             "日本語版は無料で、タグ数や保存済み履歴の表示期間に制限はありません。"
              "\nGoogle 非公式のクライアントです。自分の持ち物のみに使用してください。\n"
              f"\n本家の変更履歴 https://github.com/Shekh-Muhsen/tag-tracker/commits/{rev}\n")
     (output / "notes.txt").write_text(notes, encoding="utf-8")

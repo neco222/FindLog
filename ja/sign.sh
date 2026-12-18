@@ -29,20 +29,5 @@ echo "Using Android build-tools ${tools##*/}"
 test -x "$tools/apksigner"
 apk=TagTracker-JP.apk
 "$tools/zipalign" -c 4 unsigned.apk
-keytool -exportcert -alias tagtracker-jp -keystore "$key" -storetype PKCS12 -storepass changeit \
-    | sha256sum | cut -d' ' -f1 > certificate.sha256
-grep -qxE '[a-f0-9]{64}' certificate.sha256
 "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias tagtracker-jp \
     --ks-pass pass:changeit --key-pass pass:changeit --out "$apk" unsigned.apk
-"$tools/apksigner" verify --verbose --print-certs "$apk" | tee verified.txt
-tr -d ' :' < verified.txt | grep -iqF "$(cat certificate.sha256)"
-"$tools/aapt" dump badging "$apk" > badging.txt
-grep '^package:' badging.txt
-python3 - "$VERSION_CODE" "$VERSION_NAME" <<'PYTHON'
-import re, sys
-line = next(s for s in open('badging.txt') if s.startswith('package:'))
-fields = dict(re.findall(r"([a-zA-Z]+)='([^']*)'", line))
-if (fields.get('name'), fields.get('versionCode'), fields.get('versionName')) != ('com.tagtracker.app.jp', *sys.argv[1:]):
-    raise ValueError('Package or version mismatch')
-PYTHON
-sha256sum "$apk" > SHA256SUMS

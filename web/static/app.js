@@ -133,26 +133,6 @@
       : p.last_run ? `前回の確認 ${ago(p.last_run)} ・確認間隔 ${p.interval_minutes} 分` : '起動中…';
     renderSync(res.backup);
     renderPark(res.guard);
-    renderLicense(res.license);
-  }
-
-  let licensed = true;
-  function openLicense() {
-    if (NATIVE && NATIVE.openLicense) NATIVE.openLicense();
-    else alert('無料版ではタグ 1 個の直近 24 時間の履歴を確認できます。複数のタグや期間制限のない履歴を利用するには、開発者（meshkat4u@gmail.com）にキーをお申し込みください。');
-  }
-  function renderLicense(lic) {
-    // Server (no license field) = full features. Only the phone app gates.
-    licensed = !lic || lic.licensed !== false;
-    const el = $('pro');
-    if (!el) return;
-    el.hidden = licensed;
-    if (!licensed) { el.textContent = '🔒 無料版'; el.onclick = openLicense; }
-    // lock history ranges beyond the free window
-    document.querySelectorAll('#ranges button').forEach((b) => {
-      const free = b.dataset.h === 'today' || b.dataset.h === '24';
-      b.classList.toggle('locked', !licensed && !free);
-    });
   }
 
   let parked = false;
@@ -290,7 +270,6 @@
   }
   $('ranges').addEventListener('click', (e) => {
     const h = e.target.dataset?.h; if (!h) return;
-    if (!licensed && !(h === 'today' || h === '24')) { openLicense(); return; }
     range = { h }; markRange();
     if (h === 'custom') {
       const toLocal = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -307,7 +286,7 @@
   });
   $('device').addEventListener('change', (e) => {
     const d = devices.find((x) => x.id === e.target.value);
-    if (d && d.locked) { openLicense(); e.target.value = deviceId; return; }
+    if (!d) { e.target.value = deviceId; return; }
     deviceId = e.target.value; store.set('device', deviceId); fitted = false;
     renderLatest(); loadHistory().catch(alert);
   });
@@ -319,7 +298,6 @@
   });
   const download = (f) => {
     if (!deviceId) return;
-    if (!licensed) { openLicense(); return; }
     const [start, end] = currentRange();
     if (NATIVE) NATIVE.export(deviceId, start, end, f);
     else location.href = `/api/history/${encodeURIComponent(deviceId)}?start=${start}&end=${end}&format=${f}`;
@@ -345,7 +323,6 @@
     }
   }
   $('park').addEventListener('click', async () => {
-    if (!licensed) { openLicense(); return; }  // theft/guard alerts are a Pro (key) feature
     const next = !parked;
     renderPark(next); // optimistic
     try { await data.setParked(next); } catch (e) { alert(e.message); }
@@ -393,10 +370,6 @@
   }
   setInterval(() => { if ($('autoRefresh').checked && !document.hidden) refresh(); }, 60000);
 
-  // Re-check devices + license whenever the page comes back to the foreground — e.g. after the
-  // user returns from the native License or Settings screen. Without this the page keeps its old
-  // `licensed=false`, so a freshly-unlocked tag would keep bouncing to the license window until the
-  // app is restarted. The native side also calls window.__ttRefresh() from onResume for reliability.
   // Coalesce the several triggers (onResume + focus + visibility) into a single fetch.
   let __refreshSoon = 0;
   function refreshSoon() {

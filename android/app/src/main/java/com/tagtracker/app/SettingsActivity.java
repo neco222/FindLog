@@ -231,6 +231,20 @@ public class SettingsActivity extends Activity {
                 + "オフラインや通信制限などで同期できない場合は、後で再試行します。\n"
                 + "• 端末のみ　データは手元のスマートフォンだけに保存します。下の 2 つの同期設定を両方ともオフにしてください。");
 
+        note("標準の自動同期は初期設定で直近 24 時間が対象です。全期間を選ぶと、次の同期でこの端末に記録した過去の位置情報も Google ドライブに保存します。同期範囲を狭めても保存済みのファイルは削除されません。");
+        button("同期する期間を選ぶ", v -> new AlertDialog.Builder(this)
+                .setTitle("標準の自動同期の対象")
+                .setItems(new String[]{"直近 24 時間", "全期間"}, (dialog, which) -> new Thread(() -> {
+                    try {
+                        TagApp.py(this).callAttr("set_drive_full_history", which == 1);
+                        toast(which == 1 ? "同期対象を全期間にしました" : "同期対象を直近 24 時間にしました");
+                        runOnUiThread(this::render);
+                    } catch (Exception e) {
+                        toast("同期する期間を保存できませんでした");
+                    }
+                }).start())
+                .setNegativeButton("キャンセル", null).show());
+
         // Default (automatic) mode: one fixed folder in the SAME Google account, no file picking.
         // Signing into the app on another phone with the same account pulls the history back.
         boolean autoDrive = TagApp.prefs(this).getBoolean(TagApp.KEY_DRIVE_AUTO, false);
@@ -262,7 +276,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        note("別の保存先を選ぶ（任意のアカウント・ファイル）\n"
+        note("別の保存先を選ぶ（全期間の CSV ファイル）\n"
                 + "ファイル選択画面で ☰ から「Google ドライブ」を選び、保存先のフォルダとファイル名を指定してください。"
                 + "ファイル名の例は TagTracker-history.csv です。");
         if (DriveBackup.enabled(this)) {
@@ -337,7 +351,7 @@ public class SettingsActivity extends Activity {
         note("このアプリは Google と提携していません。非公式の方法で Find Hub ネットワークに接続しているため、"
                 + "Google が予告なくアクセスを遮断する可能性や、Google の利用規約に抵触する可能性があります。"
                 + "ご自身の持ち物だけに使用し、他人の居場所を本人の同意なく追跡しないでください。"
-                + "移動履歴は端末とご自身の Google ドライブに保存され、開発者には送信されません。このアプリは無保証で提供されます。"
+                + "移動履歴は端末に保存します。Google ドライブへの同期は任意です。住所表示のため、最新の検出地点の緯度と経度を Nominatim に送信します。このアプリは無保証で提供されます。"
                 + "GoogleFindMyTools を利用したオープンソースソフトウェアです（GPL-3.0）。");
         button("免責事項とプライバシーの全文を読む", v -> showLegal());
 
@@ -462,7 +476,7 @@ public class SettingsActivity extends Activity {
                 + "盗難に遭ったときは位置情報を警察に提供し、ご自身で相手に接触しないでください。\n\n"
                 + "プライバシー\n"
                 + "移動履歴はこの端末と、同期を有効にした場合はご自身の Google ドライブに保存されます。"
-                + "このアプリは独自のサーバーを持たず、開発者に履歴を送信しません。Google の認証トークンは"
+                + "地図は外部から読み込み、住所表示のため最新の検出地点の緯度と経度を Nominatim に送信します。更新は GitHub に問い合わせます。Google の認証トークンは"
                 + "この端末に保存されます。\n\n"
                 + "免責事項\n"
                 + "このアプリは現状のまま提供され、いかなる保証もありません。作者は、損害、データの消失、"
