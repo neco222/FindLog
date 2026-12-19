@@ -85,7 +85,11 @@ header {min-height:54px; padding-bottom:4px; margin-bottom:8px}
 .device small {font-size:13px;color:var(--muted);margin-top:2px}
 .device small.fresh {color:var(--primary)}
 .device>.ico,.log>.ico {width:17px;opacity:.46}
-.sync-status {font-size:12px;color:var(--muted);gap:7px; padding-top:12px; flex-wrap:wrap}
+#list {display:flex;flex-direction:column}
+#devices {order:1}
+.sync-status {order:2;font-size:12px;color:var(--muted);gap:7px;padding-top:12px}
+.sync-status.issue {order:0;align-items:flex-start;font-size:13px;color:var(--ink);background:var(--soft);border-radius:14px;padding:12px;margin-bottom:4px}
+.sync-status.issue .ico {color:var(--primary)}
 .sync-status .ico {width:17px}
 .empty,.waiting {text-align:center; padding:26px 8px; font-size:14px; color:var(--muted)}
 .empty .empty-icon {background:var(--select);color:var(--active);border-radius:50%;padding:14px;display:inline-flex;margin-bottom:10px}

@@ -15,6 +15,7 @@ import types
 from .config import GFMT_DIR, GOOGLE_SECRETS_PATH
 
 _imported = False
+_import_lock = threading.Lock()
 _dispatch_lock = threading.Lock()
 _pending: dict[str, dict] = {}  # request uuid -> {"event": Event, "result": hex}
 _listener_registered = False
@@ -32,6 +33,12 @@ def _stub_browser_modules():
 
 
 def _ensure_imported():
+    # Settings and the background worker can both be the first client on Android.
+    with _import_lock:
+        _import_once()
+
+
+def _import_once():
     global _imported
     if _imported:
         return
@@ -41,7 +48,7 @@ def _ensure_imported():
                 f"GoogleFindMyTools not found at {GFMT_DIR}. Run the setup script first (see README)."
             )
         sys.path.insert(0, str(GFMT_DIR))
-    if importlib.util.find_spec("selenium") is None:
+    if "selenium" not in sys.modules and importlib.util.find_spec("selenium") is None:
         _stub_browser_modules()
     # Keep Google tokens in our data dir instead of inside the vendored library.
     import Auth.token_cache as token_cache
@@ -132,8 +139,12 @@ def save_vault_keys(vault_keys) -> None:
     set_cached_value("shared_key", get_fmdn_shared_key(vault_keys).hex())
 
 
-def list_trackers() -> list[tuple[str, str]]:
-    """Returns [(name, canonic_id), ...] for all trackers on the Google account."""
+class RosterError(RuntimeError):
+    """A response could not be interpreted as a Find Hub device list."""
+
+
+def list_trackers() -> list[tuple[str, str] | None]:
+    """Keep an explicit gap for unreadable IDs so absence cannot imply removal."""
     _ensure_imported()
     from NovaApi.ListDevices.nbe_list_devices import request_device_list
     from ProtoDecoders.decoder import parse_device_list_protobuf, get_canonic_ids
@@ -141,17 +152,29 @@ def list_trackers() -> list[tuple[str, str]]:
     payload = request_device_list()
     # A successful, empty protobuf is "" while a failed HTTP request yields None.
     if not isinstance(payload, str) or (payload and not payload.strip()):
-        raise RuntimeError("Find Hub のタグ一覧を取得できませんでした。")
-    device_list = parse_device_list_protobuf(payload)
+        raise RosterError("Find Hub のタグ一覧を取得できませんでした。")
+    try:
+        device_list = parse_device_list_protobuf(payload)
+    except (ValueError, TypeError, RuntimeError) as error:
+        raise RosterError("Find Hub のタグ一覧を読み取れませんでした。") from error
     if payload and not device_list.deviceMetadata:
-        raise RuntimeError("Find Hub のタグ一覧の形式を確認できませんでした。")
+        raise RosterError("Find Hub のタグ一覧の形式を確認できませんでした。")
     trackers = []
     for device in device_list.deviceMetadata:
-        # The decoder otherwise silently skips a device without a canonical ID.
-        ids = get_canonic_ids(types.SimpleNamespace(deviceMetadata=[device]))
-        if not ids:
-            raise RuntimeError("Find Hub のタグ ID を確認できませんでした。")
-        trackers.extend(ids)
+        try:
+            ids = get_canonic_ids(types.SimpleNamespace(deviceMetadata=[device]))
+            # Some records put the ID in the other supported field even when
+            # the type discriminator is missing. Use canonical IDs only.
+            if not ids:
+                info = device.identifierInformation
+                for group in (info.canonicIds, info.phoneInformation.canonicIds):
+                    ids = [(device.userDefinedDeviceName, item.id) for item in group.canonicId
+                           if item.id.strip()]
+                    if ids:
+                        break
+        except (AttributeError, TypeError, ValueError, IndexError):
+            ids = []
+        trackers.extend(ids or [None])
     return trackers
 
 

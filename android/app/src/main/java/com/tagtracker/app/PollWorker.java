@@ -32,7 +32,8 @@ public class PollWorker extends Worker {
     @Override
     public Result doWork() {
         Context ctx = getApplicationContext();
-        int added = TagApp.py(ctx).callAttr("poll").toInt();
+        // A failed request must not look like a successful check with 0 new reports.
+        int added = TagApp.py(ctx).callAttr("poll", true).toInt();
         DriveBackup.backupIfDue(ctx, added > 0);
 
         // Guard mode: alert loudly if a tag moved (e.g. a stolen bike being ridden away).
@@ -55,7 +56,9 @@ public class PollWorker extends Worker {
         boolean guarding = TagApp.prefs(ctx).getBoolean(TagApp.KEY_GUARD, false);
         boolean ongoing = TagApp.prefs(ctx).getBoolean(TagApp.KEY_BG_NOTIFY, true);
         String prefix = guarding ? "🔒 ガード中" : "動作中";
-        Notify.syncStatus(ctx, added > 0
+        Notify.syncStatus(ctx, added < 0
+                ? "位置の確認に失敗 · マイデバイスで詳細を確認 · " + when
+                : added > 0
                 ? prefix + " · " + added + " 件の位置情報を新たに保存" + (drive ? " · 同期済み" : "") + " · " + when
                 : prefix + " · 最終確認 " + when, ongoing);
 

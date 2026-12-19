@@ -35,7 +35,7 @@ def google_login():
     print("A Chrome window will open. Sign in to the Google account that owns your tag.")
     print("You may also be asked for your phone's screen lock PIN/pattern - this unlocks")
     print("the end-to-end encryption keys so locations can be decrypted.\n")
-    trackers = poller.sync_trackers()
+    trackers, _ = poller.sync_trackers()
     if not trackers:
         print("Signed in, but no trackers were found on this account.")
         return

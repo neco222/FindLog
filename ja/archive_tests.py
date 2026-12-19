@@ -35,6 +35,7 @@ class Archive(unittest.TestCase):
         cls.decode_list = staticmethod(finder.list_trackers)
 
     def setUp(self):
+        self.app._status_path().unlink(missing_ok=True)
         path = patch.object(self.db, "DB_PATH", self.root / (self._testMethodName + ".db"))
         path.start()
         self.addCleanup(path.stop)
@@ -108,17 +109,74 @@ class Archive(unittest.TestCase):
         self.finder.list_trackers.assert_not_called()
         self.groups(["old"], [])
 
-    def test_invalid_or_unstable_list(self):
-        for responses in ([TimeoutError("offline")], [[("財布", "")], []], [["ab"], ["ab"]],
-                          [[("財布", "new")], TimeoutError("offline")],
-                          [[], [("鍵", "old")]]):
+    def test_no_usable_list(self):
+        for responses in ([TimeoutError("offline"), TimeoutError("offline")],
+                          [[("財布", "")]], [["ab"]], [[None]], [[], TimeoutError("offline")]):
             with self.subTest(responses=responses):
                 self.finder.list_trackers.reset_mock()
                 self.finder.list_trackers.side_effect = responses
-                with patch("traceback.print_exc"):
-                    self.poller.poll_once()
-                self.assertTrue(self.finder.list_trackers.called)
+                with patch("time.sleep"):
+                    self.assertEqual(self.app.poll(True), -1)
+                self.assertIn(self.poller.status["error_code"], {"connection", "format"})
+                self.finder.locate.assert_not_called()
                 self.groups(["old"], [])
+
+    def test_missing_id_does_not_block_locations_or_hide_devices(self):
+        self.finder.list_trackers.return_value = [None, ("財布", "new"), ("不明", ""), ("財布", "new")]
+        self.finder.locate.return_value = POINTS
+        self.assertEqual(self.app.poll(True), 2)
+        self.finder.locate.assert_called_once_with("new")
+        state = self.groups(["old", "new"], [])["poller"]
+        self.assertFalse(state["last_error"])
+        self.assertTrue(state["archive_deferred"])
+        self.assertIn("保留", self.app.refresh_tags_message())
+        self.finder.list_trackers.return_value = [("財布", "new")]
+        self.assertEqual(self.app.poll(True), 0)
+        self.assertFalse(self.groups(["new"], ["old"])["poller"]["archive_deferred"])
+
+    def test_confirmation_timeout_keeps_first_list(self):
+        self.finder.list_trackers.side_effect = [[("財布", "new")], TimeoutError("offline")]
+        self.finder.locate.return_value = POINTS
+        self.assertEqual(self.app.poll(True), 2)
+        self.finder.locate.assert_called_once_with("new")
+        self.assertTrue(self.groups(["new", "old"], [])["poller"]["archive_deferred"])
+
+    def test_unstable_list_does_not_archive(self):
+        self.finder.list_trackers.side_effect = [[], [("鍵", "old")]]
+        self.assertEqual(self.app.poll(True), 0)
+        self.finder.locate.assert_called_once_with("old")
+        self.assertFalse(self.groups(["old"], [])["poller"]["last_error"])
+
+    def test_status_recovery_and_safe_messages(self):
+        self.app._save_status(last_error="Find Hub のタグ ID を確認できませんでした。")
+        self.finder.list_trackers.return_value = [("鍵", "old"), None]
+        self.assertIn("1 個", self.app.refresh_tags_message())
+        state = self.groups(["old"], [])["poller"]
+        self.assertFalse(state["last_error"])
+        self.assertTrue(state["roster_only"])
+        self.assertFalse(state["archive_deferred"])
+        self.finder.list_trackers.side_effect = [RuntimeError("HTTP 401: private-test-marker"),
+                                                 RuntimeError("HTTP 429: private-test-marker")]
+        self.assertEqual(self.app.poll(True), -1)
+        self.assertFalse(json.loads(self.app.battery_log())["checks"][0]["ok"])
+        self.assertEqual(self.groups(["old"], [])["poller"]["error_code"], "auth")
+        self.assertIn("制限", self.app.refresh_tags_message())
+        self.assertNotIn("private-test-marker", self.app._status_path().read_text())
+        self.finder.list_trackers.side_effect = [TimeoutError("offline"), [("鍵", "old")]]
+        with patch("time.sleep") as sleep:
+            self.assertEqual(self.app.poll(True), 0)
+            sleep.assert_called_once()
+        state = self.groups(["old"], [])["poller"]
+        self.assertFalse(state["last_error"])
+        self.assertFalse(state["roster_only"])
+        self.assertTrue(json.loads(self.app.battery_log())["checks"][0]["ok"])
+
+    def test_list_refresh_cannot_mask_failed_location(self):
+        self.finder.list_trackers.return_value = [("鍵", "old")]
+        self.finder.locate.side_effect = RuntimeError("unavailable")
+        self.assertEqual(self.app.poll(True), -1)
+        self.app.list_tags_json()
+        self.assertEqual(self.groups(["old"], [])["poller"]["error_code"], "location")
 
     def test_missing_report_is_not_removal(self):
         self.finder.list_trackers.return_value = [("鍵", "old")]
@@ -137,14 +195,25 @@ class Archive(unittest.TestCase):
             get_canonic_ids=lambda wrapper: wrapper.deviceMetadata[0])
         modules = {"NovaApi.ListDevices.nbe_list_devices": response, "ProtoDecoders.decoder": decoder}
         with patch.dict(sys.modules, modules), patch.object(self.finder, "_ensure_imported"):
-            for payload, entries in ((None, []), (" ", []), ("ff", []),
-                                     ("aa", [[("財布", "new")], []])):
+            for payload, entries in ((None, []), (" ", []), ("ff", [])):
                 with self.assertRaises(RuntimeError):
                     self.decode_list()
             payload, entries = "", []
             self.assertEqual(self.decode_list(), [])
             payload, entries = "ab", [[("鍵", "old")], [("財布", "new")]]
             self.assertEqual(self.decode_list(), [("鍵", "old"), ("財布", "new")])
+            entries = [[], [("鍵", "old")], []]
+            self.assertEqual(self.decode_list(), [None, ("鍵", "old"), None])
+            self.finder.list_trackers.side_effect = self.decode_list
+            self.finder.locate.return_value = [{"ts": 4, "lat": 3, "lon": 1}]
+            self.assertEqual(self.app.poll(True), 1)
+            self.assertEqual(self.groups(["old"], [])["devices"][0]["last_ts"], 4)
+            fallback = SimpleNamespace(canonicId=[SimpleNamespace(id="new")])
+            info = SimpleNamespace(canonicIds=SimpleNamespace(canonicId=[]),
+                                   phoneInformation=SimpleNamespace(canonicIds=fallback))
+            entries = [SimpleNamespace(identifierInformation=info, userDefinedDeviceName="財布")]
+            decoder.get_canonic_ids = lambda wrapper: []
+            self.assertEqual(self.decode_list(), [("財布", "new")])
 
     def test_archived_is_read_only_but_can_import_history(self):
         self.app.list_tags_json()

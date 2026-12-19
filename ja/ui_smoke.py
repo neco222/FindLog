@@ -56,6 +56,12 @@ FIXTURE = """
     }).filter(r=>r.ts>=start && r.ts<=end);
   };
   let archived = new Set();
+  let status = {}, backup = {};
+  window.setPollStatus = (poll, sync={}) => {
+    status = poll;
+    backup = sync;
+    return window.__ttRefresh();
+  };
   window.setArchivedIds = ids => {
     archived = new Set(ids);
     return window.__ttRefresh();
@@ -65,8 +71,8 @@ FIXTURE = """
       devices:devices.filter(d=>!archived.has(d.id)),
       archived:devices.filter(d=>archived.has(d.id)).map(d=>({...d,archived_at:now})),
       guard:false,
-      poller:{enabled:true,running:false,interval_minutes:15,last_run:now},
-      backup:{enabled:false}}),
+      poller:{enabled:true,running:false,interval_minutes:15,last_run:now,...status},
+      backup:{enabled:false,...backup}}),
     historyPage(id,start,end,limit,ts=0,key=0){
       const all=records(id,start,end);
       const rows=all.filter(p=>!key || p.ts<ts || (p.ts===ts && p.id<key));
@@ -115,6 +121,31 @@ def capture(page, name):
       if(innerWidth>=720 && sheet.right>map.left+1)
         throw Error('Fold view should use two separate panes');
     }""")
+
+
+def exercise_status(page):
+    status = page.locator("#sync")
+    raw_error = "private-fixture <b>do-not-display</b>"
+    for code, hint in (("connection", "通信環境"), ("auth", "Google アカウント"),
+                       ("rate_limit", "利用制限"), ("format", "タグ一覧"),
+                       ("storage", "空き容量"), ("location", "位置情報"),
+                       (None, "更新ボタン"), ("unknown", "更新ボタン"),
+                       ("private-fixture", "更新ボタン")):
+        page.evaluate("p => window.setPollStatus(p)", {"last_error": raw_error, "error_code": code})
+        expect(status).to_be_in_viewport()
+        expect(status).to_contain_text(hint)
+        assert "private-fixture" not in page.locator("#list").inner_html()
+    page.evaluate("window.setPollStatus({running:true,last_error:'old',archive_deferred:true})")
+    expect(status).to_have_text("確認中…")
+    page.evaluate("window.setPollStatus({roster_only:true})")
+    expect(status).to_have_text("タグ一覧を更新しました")
+    page.evaluate("window.setPollStatus({archive_deferred:true},{enabled:true,last_error:'private-fixture'})")
+    for text in ("最終確認", "自動アーカイブ", "保留", "同期エラー"):
+        expect(status).to_contain_text(text)
+    assert "private-fixture" not in status.inner_html()
+    page.evaluate("window.setPollStatus({})")
+    expect(status).not_to_contain_text("保留")
+    expect(status).to_contain_text("最終確認")
 
 
 def exercise_archive(page):
@@ -170,6 +201,10 @@ def exercise_archive(page):
     page.evaluate("ids=>window.setArchivedIds(ids)", [f"test-{i}" for i in range(5)])
     expect(devices).to_have_count(0)
     expect(pins).to_have_count(0)
+    page.evaluate("window.setPollStatus({last_error:true,error_code:'connection'})")
+    expect(page.locator("#sync")).to_be_in_viewport()
+    expect(page.locator("#sync")).to_contain_text("通信環境")
+    page.evaluate("window.setPollStatus({})")
     archive.click()
     expect(archived).to_have_count(5)
     archived.filter(has_text="黒い財布").click()
@@ -200,6 +235,7 @@ def exercise(page, url):
     expect(devices).to_have_count(5)
     expect(page.locator("#map .pin")).to_have_count(5)
     capture(page, "list")
+    exercise_status(page)
 
     devices.filter(has_text="車のキー").click()
     expect(layout).to_have_attribute("data-page", "detail")

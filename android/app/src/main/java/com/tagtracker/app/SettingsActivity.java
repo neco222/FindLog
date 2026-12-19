@@ -67,6 +67,8 @@ public class SettingsActivity extends Activity {
     private int bg, surface, ink, muted, accent, tint, divider, ripple;
     private boolean autoUnlockAfterSignIn;
     private boolean syncing;
+    private boolean fetchingTags;
+    private String tagsResult;
     private int generation;
     private JSONObject account, storage;
     private String version;
@@ -424,20 +426,36 @@ public class SettingsActivity extends Activity {
 
     private void tagsPage() {
         section("Find Hub");
-        item(Symbol.REFRESH, "Google からタグ一覧を再取得", "Find Hub での追加や削除を反映します", v -> new Thread(() -> {
-            try {
-                JSONArray tags = new JSONArray(TagApp.py(this).callAttr("list_tags_json").toString());
-                toast(tags.length() + " 個のタグが見つかりました");
-            } catch (Exception e) {
-                toast("タグ一覧を取得できませんでした。詳細　" + e.getMessage());
-            }
-        }).start());
+        item(Symbol.REFRESH, "Google からタグ一覧を再取得",
+                fetchingTags ? "確認中…" : "Find Hub での追加や削除を反映します", v -> refreshTags());
+        if (tagsResult != null) note(tagsResult);
         note("Find Hub の一覧から外れたタグは、自動でアーカイブに移ります。保存した履歴は「マイデバイス」の「アーカイブ」から確認できます。同じ ID のタグが再び一覧に載ると元に戻ります。");
         item(Symbol.LOCATION, "今すぐ位置情報を確認", "Find Hub に登録中のタグが対象です", v -> {
             PollWorker.runNow(this);
             toast("Find Hub を確認中…");
         });
         primary("地図を開く", v -> openMap());
+    }
+
+    private void refreshTags() {
+        if (fetchingTags) return;
+        fetchingTags = true;
+        tagsResult = null;
+        render();
+        new Thread(() -> {
+            String message;
+            try {
+                message = TagApp.py(this).callAttr("refresh_tags_message").toString();
+            } catch (Exception e) {
+                message = "タグ一覧を更新できませんでした。もう一度お試しください。";
+            }
+            String result = message;
+            runOnUiThread(() -> {
+                fetchingTags = false;
+                tagsResult = result;
+                if (!isFinishing() && !isDestroyed()) render();
+            });
+        }, "refresh-tags").start();
     }
 
     private void guardPage() {

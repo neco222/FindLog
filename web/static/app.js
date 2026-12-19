@@ -136,19 +136,40 @@
     return '<div class="empty"><div class="empty-icon">'+icon('pin')+'</div><strong>'+escape(title)+'</strong>'+
       escape(body)+(act?'<button class="text" data-act="'+act+'">'+label+'</button>':'')+'</div>';
   }
+  function pollMessage(p){
+    if(p.running)return '確認中…';
+    if(p.last_error){
+      // Older builds saved raw exceptions. Never display the error or unknown codes.
+      switch(p.error_code){
+        case 'auth':return native?'設定で Google アカウントの連携と暗号鍵の解除を確認してください。':'サーバーの Google アカウント連携を確認してください。';
+        case 'connection':return 'Find Hub に接続できません。通信環境を確認して再度更新してください。';
+        case 'rate_limit':return 'Find Hub の利用制限中です。時間をおいて更新してください。';
+        case 'format':return 'タグ一覧を読み取れません。時間をおいて更新してください。';
+        case 'storage':return '履歴を保存できません。空き容量を確認してください。';
+        case 'location':return '位置情報を取得できません。時間をおいて更新してください。';
+        default:return '確認できませんでした。右上の更新ボタンでもう一度お試しください。';
+      }
+    }
+    return p.roster_only?'タグ一覧を更新しました':p.last_run?'最終確認 '+shortStamp(p.last_run):'';
+  }
   function renderList(state){
+    const p=state.poller||{},b=state.backup||{},sync=$('sync');
+    const failed=!p.running && !!p.last_error;
     action('archive').hidden=!archived.length;
     $('devices').innerHTML=devices.map((d,i)=>
       '<button class="device" data-device="'+i+'"><span class="art">'+deviceArt(d.name,d.id)+'</span>'+
       '<span class="grow"><b>'+escape(d.name)+'</b><small class="'+(latest(d)&&now()-latest(d)<3600?'fresh':'')+
       '">'+escape(d.last_place?d.last_place+' · ':'')+lastLabel(d)+'</small></span>'+icon('next')+'</button>').join('')||
       (archived.length?empty('デバイスがありません','保存済みの履歴はアーカイブから確認できます。'):
+      failed||p.running?'':
       empty('デバイスがありません',native?'設定でアカウントを連携し、タグの一覧を取得してください。':'タグの検出を待っています。',native?'settings':'sync',native?'設定を開く':'もう一度確認'));
-    const p=state.poller||{},b=state.backup||{};
-    const summary=[p.running?'確認中…':p.last_error?'前回の確認に失敗しました':p.last_run?'最終確認 '+shortStamp(p.last_run):'',
+    const summary=[pollMessage(p),
+      !p.running&&!failed&&p.archive_deferred?'自動アーカイブは次回の確認まで保留中です':'',
       b.enabled?b.last_error?'同期エラー':b.last_run?'同期済み':'同期準備中':''].filter(Boolean);
-    $('sync').innerHTML=summary.length?icon(b.enabled?'cloud':'history')+escape(summary.join('　·　')):'';
-    $('sync').hidden=!summary.length || !devices.length;
+    sync.classList.toggle('issue',failed);
+    sync.setAttribute('role','status');
+    sync.innerHTML=summary.length?icon(failed?'refresh':b.enabled?'cloud':'history')+'<span>'+escape(summary.join('　·　'))+'</span>':'';
+    sync.hidden=!summary.length;
   }
 
   let addressKey='',address='';

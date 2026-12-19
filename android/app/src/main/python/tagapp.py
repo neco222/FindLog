@@ -7,12 +7,12 @@ import json
 import os
 import threading
 import time
-import traceback
 
 _ready = False
 # Serialises every write to the on-disk JSON files so concurrent threads (UI, the background
 # poll worker, Drive sync) can't clobber each other's updates.
 _file_lock = threading.RLock()
+_poll_lock = threading.Lock()
 
 
 def init(files_dir: str):
@@ -25,6 +25,8 @@ def init(files_dir: str):
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     from server import db
     db.init()
+    if _load_status().get("running"):
+        _save_status(running=False)  # Previous Android process stopped during a check.
     _ready = True
 
 
@@ -98,12 +100,49 @@ def save_vault_keys(vault_keys: str):
     finder.save_vault_keys(vault_keys)
 
 
-def list_tags_json() -> str:
+def _refresh_tags():
     from server import finder, poller
-    if not finder.auth_state()["signed_in"]:
-        raise RuntimeError("Google アカウントにログインしてください。")
-    tags = poller.sync_trackers()
+    try:
+        state = finder.auth_state()
+        if not state["signed_in"]:
+            raise RuntimeError("Google アカウントが未接続です。")
+        tags, deferred = poller.sync_trackers()
+    except (Exception, SystemExit) as exc:
+        code = poller.error_code(exc)
+        with _file_lock:
+            if not _load_status().get("running"):
+                _save_status(last_error=poller.ERRORS[code], error_code=code, failed_stage="roster",
+                             archive_deferred=False, roster_only=False)
+        raise RuntimeError(poller.ERRORS[code]) from None
+    with _file_lock:
+        old = _load_status()
+        # A list refresh can resolve list errors (including older app versions'
+        # stale message). It is not evidence of a successful location request.
+        if not old.get("running") and old.get("failed_stage") != "location":
+            if state.get("unlocked"):
+                _save_status(last_error=None, error_code=None, failed_stage=None,
+                             archive_deferred=deferred, roster_only=True)
+            else:
+                _save_status(last_error=poller.ERRORS["auth"], error_code="auth",
+                             failed_stage="account", archive_deferred=deferred, roster_only=False)
+    return tags, deferred
+
+
+def list_tags_json() -> str:
+    tags, _ = _refresh_tags()
     return json.dumps([{"name": n, "id": i} for n, i in tags])
+
+
+def refresh_tags_message() -> str:
+    from server import poller
+    try:
+        tags, deferred = _refresh_tags()
+    except RuntimeError as exc:
+        return str(exc) if str(exc) in poller.ERRORS.values() else poller.ERRORS["unknown"]
+    result = f"{len(tags)} 個のタグを確認しました。"
+    if deferred:
+        result += "一覧を確認しきれなかったため、自動アーカイブは保留しました。"
+    return result
 
 
 # ---------- polling ----------
@@ -133,8 +172,13 @@ def battery_log() -> str:
     })
 
 
-def poll() -> int:
-    """Runs one check of all tags. Returns number of new locations."""
+def poll(report_failure=False) -> int:
+    """Serialise manual and scheduled workers sharing the same listener and status."""
+    with _poll_lock:
+        return _poll_locked(report_failure)
+
+
+def _poll_locked(report_failure) -> int:
     from server import finder, poller
     _save_status(running=True)
     _t0 = time.time()
@@ -142,14 +186,19 @@ def poll() -> int:
     ok = True
     try:
         added = poller.poll_once()
-        _save_status(running=False, last_run=int(time.time()), last_error=poller.status["last_error"],
-                     last_added=added)
-        return added
-    except BaseException as e:  # SystemExit from the library must not kill the app
+        result = poller.status
+        ok = not result["last_error"]
+        _save_status(running=False, last_run=int(time.time()), last_error=result["last_error"],
+                     error_code=result["error_code"], failed_stage=result["failed_stage"],
+                     archive_deferred=result["archive_deferred"], roster_only=False, last_added=added)
+        return added if ok or not report_failure else -1
+    except (Exception, SystemExit) as e:  # SystemExit from the library must not kill the app
         ok = False
-        traceback.print_exc()
-        _save_status(running=False, last_run=int(time.time()), last_error=str(e) or type(e).__name__)
-        return 0
+        code = poller.error_code(e)
+        _save_status(running=False, last_run=int(time.time()), last_error=poller.ERRORS[code],
+                     error_code=code, failed_stage="unknown", last_added=0,
+                     archive_deferred=False, roster_only=False)
+        return -1 if report_failure else 0
     finally:
         try:
             _log_check((time.time() - _t0) * 1000, added, ok)
@@ -158,7 +207,7 @@ def poll() -> int:
         # Auto-sync new points to the default Drive folder (fresh token minted each time,
         # so it keeps working 24/7 with no re-login). Best-effort; never fails the poll.
         try:
-            if _drive_default_on() and _load_status().get("last_added"):
+            if _drive_default_on() and added:
                 drive_default_upload()
         except Exception as e:
             _save_status(drive_default_error=str(e))
@@ -406,7 +455,9 @@ def devices_json(interval_minutes: int, backup_enabled: bool, parked: bool = Fal
         **db.device_groups(),
         "guard": bool(parked),
         "poller": {"enabled": True, "running": bool(s.get("running")), "last_run": s.get("last_run"),
-                   "last_error": s.get("last_error"), "interval_minutes": interval_minutes},
+                   "last_error": bool(s.get("last_error")), "error_code": s.get("error_code"),
+                   "archive_deferred": bool(s.get("archive_deferred")),
+                   "roster_only": bool(s.get("roster_only")), "interval_minutes": interval_minutes},
         "backup": {
             "enabled": backup_enabled or bool(s.get("drive_default")),
             "mode": "default" if s.get("drive_default") else ("custom" if backup_enabled else None),
