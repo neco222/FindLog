@@ -55,8 +55,16 @@ FIXTURE = """
         semantic_name: i<4 && d===devices[0] ? a[2] : null};
     }).filter(r=>r.ts>=start && r.ts<=end);
   };
+  let archived = new Set();
+  window.setArchivedIds = ids => {
+    archived = new Set(ids);
+    return window.__ttRefresh();
+  };
   window.Native = {
-    devices:()=>JSON.stringify({devices, guard:false,
+    devices:()=>JSON.stringify({
+      devices:devices.filter(d=>!archived.has(d.id)),
+      archived:devices.filter(d=>archived.has(d.id)).map(d=>({...d,archived_at:now})),
+      guard:false,
       poller:{enabled:true,running:false,interval_minutes:15,last_run:now},
       backup:{enabled:false}}),
     historyPage(id,start,end,limit,ts=0,key=0){
@@ -65,6 +73,7 @@ FIXTURE = """
       return JSON.stringify({points:rows.slice(0,limit),total:all.length,more:rows.length>limit});
     },
     history:(id,start,end)=>JSON.stringify({points:records(id,start,end).reverse()}),
+    export(id,start,end,format){window.fixtureExport={id,format};},
     openSettings(){window.settingsOpened=true}
   };
   window.fixtureTime=now;
@@ -106,6 +115,73 @@ def capture(page, name):
       if(innerWidth>=720 && sheet.right>map.left+1)
         throw Error('Fold view should use two separate panes');
     }""")
+
+
+def exercise_archive(page):
+    page.set_viewport_size({"width": 390, "height": 954})
+    layout = page.locator("#layout")
+    devices = page.locator("#devices .device")
+    pins = page.locator("#map .pin")
+    archive = page.locator("#list [data-act=archive]")
+    archived = page.locator("#archived .device[data-archived]")
+    active_names = ["旅行バッグ", "Galaxy Buds", "Moto Tag"]
+
+    # The device currently open in detail disappears on the next sync.
+    page.evaluate("window.setArchivedIds(['test-0','test-1'])")
+    expect(layout).to_have_attribute("data-page", "list")
+    expect(devices.locator("b")).to_have_text(active_names)
+    expect(pins).to_have_count(3)
+    expect(page.locator('#map .pin[aria-label="黒い財布"], #map .pin[aria-label="車のキー"]')).to_have_count(0)
+    devices.filter(has_text="旅行バッグ").click()
+    page.locator("#detail [data-act=history]").click()
+    page.locator("#switch").click()
+    expect(page.locator("#dialog [data-act=chooseLog]")).to_have_text(active_names)
+    page.locator("#dialog [data-act=close]").click()
+    page.locator("nav [data-act=list]").click()
+
+    archive.click()
+    expect(layout).to_have_attribute("data-page", "archive")
+    expect(archived).to_have_count(2)
+    expect(pins).to_have_count(0)
+    expect(archived.filter(has_text="黒い財布")).to_be_visible()
+    capture(page, "archive")
+    archived.filter(has_text="車のキー").click()
+    expect(layout).to_have_attribute("data-page", "history")
+    expect(page.locator("#archiveBadge")).to_be_visible()
+    expect(page.locator("#logs .log")).to_have_count(50)
+    expect(page.locator("#logs .line1").first).to_have_text("東京駅 丸の内中央口")
+    expect(page.locator("#ranges [data-h=custom]")).to_be_visible()
+    for action in ("ring", "locate", "rename", "more"):
+        expect(page.locator(f"[data-act={action}]")).to_be_hidden()
+    page.locator("#history [data-act=export]").click()
+    page.locator("#dialog [data-format=csv]").click()
+    assert page.evaluate("window.fixtureExport") == {"id": "test-0", "format": "csv"}
+    page.locator("[data-act=back]").click()
+    expect(layout).to_have_attribute("data-page", "archive")
+    page.evaluate("window.__ttBack()")
+    expect(layout).to_have_attribute("data-page", "list")
+    page.locator("nav [data-act=history]").click()
+    expect(layout).to_have_attribute("data-page", "history")
+    expect(page.locator("#archiveBadge")).to_be_hidden()
+    expect(page.locator("#switch")).to_have_text("旅行バッグ")
+    page.locator("nav [data-act=list]").click()
+
+    # The archive remains accessible even when there are no active devices.
+    page.evaluate("ids=>window.setArchivedIds(ids)", [f"test-{i}" for i in range(5)])
+    expect(devices).to_have_count(0)
+    expect(pins).to_have_count(0)
+    archive.click()
+    expect(archived).to_have_count(5)
+    archived.filter(has_text="黒い財布").click()
+    expect(page.locator("#archiveBadge")).to_be_visible()
+    page.evaluate("window.setArchivedIds([])")
+    expect(layout).to_have_attribute("data-page", "list")
+    expect(archive).to_be_hidden()
+    expect(devices).to_have_count(5)
+    expect(pins).to_have_count(5)
+    devices.filter(has_text="黒い財布").click()
+    expect(page.locator("#recent .log")).to_have_count(4)
+    expect(page.locator("[data-act=locate]")).to_be_enabled()
 
 
 def exercise(page, url):
@@ -167,6 +243,7 @@ def exercise(page, url):
     expect(page.locator("#recent .log")).to_have_count(4)
     page.locator("nav [data-act=settings]").click()
     page.wait_for_function("() => window.settingsOpened === true")
+    exercise_archive(page)
     assert not errors, errors
 
 
@@ -182,7 +259,7 @@ if __name__ == "__main__":
                                 viewport={"width": 390, "height": 954})
         try:
             exercise(page, f"http://127.0.0.1:{server.server_port}/")
-            print("Device list, history, pagination, filtering and adaptive layout passed")
+            print("Device list, history, pagination, filtering, adaptive layout and archive passed")
         except Exception:
             page.screenshot(path=OUT / "failure.png")
             raise

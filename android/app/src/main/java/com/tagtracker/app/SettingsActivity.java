@@ -424,7 +424,7 @@ public class SettingsActivity extends Activity {
 
     private void tagsPage() {
         section("Find Hub");
-        item(Symbol.REFRESH, "Google からタグ一覧を再取得", "追加したタグが表示されないとき", v -> new Thread(() -> {
+        item(Symbol.REFRESH, "Google からタグ一覧を再取得", "Find Hub での追加や削除を反映します", v -> new Thread(() -> {
             try {
                 JSONArray tags = new JSONArray(TagApp.py(this).callAttr("list_tags_json").toString());
                 toast(tags.length() + " 個のタグが見つかりました");
@@ -432,7 +432,8 @@ public class SettingsActivity extends Activity {
                 toast("タグ一覧を取得できませんでした。詳細　" + e.getMessage());
             }
         }).start());
-        item(Symbol.LOCATION, "今すぐ位置情報を確認", "すべてのタグが対象です", v -> {
+        note("Find Hub の一覧から外れたタグは、自動でアーカイブに移ります。保存した履歴は「マイデバイス」の「アーカイブ」から確認できます。同じ ID のタグが再び一覧に載ると元に戻ります。");
+        item(Symbol.LOCATION, "今すぐ位置情報を確認", "Find Hub に登録中のタグが対象です", v -> {
             PollWorker.runNow(this);
             toast("Find Hub を確認中…");
         });
@@ -442,7 +443,7 @@ public class SettingsActivity extends Activity {
     private void guardPage() {
         boolean enabled = flag(TagApp.KEY_GUARD, false);
         section("移動アラート");
-        toggle(Symbol.SHIELD, "ガードモード", "すべてのタグが対象です", enabled, v -> {
+        toggle(Symbol.SHIELD, "ガードモード", "アーカイブ中のタグは通知の対象外です", enabled, v -> {
             setFlag(TagApp.KEY_GUARD, !enabled);
             if (!enabled) {
                 // Use the current location as baseline, just like the device screen.

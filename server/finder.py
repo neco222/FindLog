@@ -138,8 +138,21 @@ def list_trackers() -> list[tuple[str, str]]:
     from NovaApi.ListDevices.nbe_list_devices import request_device_list
     from ProtoDecoders.decoder import parse_device_list_protobuf, get_canonic_ids
 
-    device_list = parse_device_list_protobuf(request_device_list())
-    return get_canonic_ids(device_list)
+    payload = request_device_list()
+    # A successful, empty protobuf is "" while a failed HTTP request yields None.
+    if not isinstance(payload, str) or (payload and not payload.strip()):
+        raise RuntimeError("Find Hub のタグ一覧を取得できませんでした。")
+    device_list = parse_device_list_protobuf(payload)
+    if payload and not device_list.deviceMetadata:
+        raise RuntimeError("Find Hub のタグ一覧の形式を確認できませんでした。")
+    trackers = []
+    for device in device_list.deviceMetadata:
+        # The decoder otherwise silently skips a device without a canonical ID.
+        ids = get_canonic_ids(types.SimpleNamespace(deviceMetadata=[device]))
+        if not ids:
+            raise RuntimeError("Find Hub のタグ ID を確認できませんでした。")
+        trackers.extend(ids)
+    return trackers
 
 
 def _on_fcm_message(hex_string: str):

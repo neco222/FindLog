@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS devices (
     name TEXT NOT NULL,
     color TEXT,
     last_polled_at INTEGER,
-    last_error TEXT
+    last_error TEXT,
+    archived_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS locations (
     id INTEGER PRIMARY KEY,
@@ -60,6 +61,10 @@ def init():
     with connect() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        # Existing installations keep every location, ID, name and colour.
+        c.execute("BEGIN IMMEDIATE")
+        if "archived_at" not in {r["name"] for r in c.execute("PRAGMA table_info(devices)")}:
+            c.execute("ALTER TABLE devices ADD COLUMN archived_at INTEGER")
 
 
 # ---------- users ----------
@@ -117,28 +122,64 @@ def user_count() -> int:
 PALETTE = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#ea580c", "#0891b2", "#be185d", "#4d7c0f"]
 
 
-def upsert_device(device_id: str, name: str):
+def upsert_device(device_id: str, name: str, *, from_history: bool = False):
     with connect() as c:
         n = c.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
+        # Restoring an older CSV must never rename or reactivate a known device.
         c.execute(
-            "INSERT INTO devices(id, name, color) VALUES(?,?,?) "
-            "ON CONFLICT(id) DO UPDATE SET name=excluded.name",
-            (device_id, name, PALETTE[n % len(PALETTE)]),
+            "INSERT INTO devices(id, name, color, archived_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET name=excluded.name WHERE NOT ?",
+            (device_id, name, PALETTE[n % len(PALETTE)],
+             int(time.time()) if from_history else None, from_history),
         )
+
+
+def active_ids() -> set[str]:
+    with connect() as c:
+        return {r[0] for r in c.execute("SELECT id FROM devices WHERE archived_at IS NULL")}
+
+
+def is_active(device_id: str) -> bool:
+    with connect() as c:
+        return c.execute("SELECT 1 FROM devices WHERE id=? AND archived_at IS NULL",
+                         (device_id,)).fetchone() is not None
+
+
+def sync_devices(current: dict[str, str], missing: set[str]):
+    """Apply one verified Find Hub list atomically. Only confirmed absences are hidden."""
+    now = int(time.time())
+    with connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        known = {r[0] for r in c.execute("SELECT id FROM devices")}
+        for device_id, name in current.items():
+            c.execute(
+                "INSERT INTO devices(id, name, color) VALUES(?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET name=excluded.name, archived_at=NULL",
+                (device_id, name, PALETTE[len(known) % len(PALETTE)]))
+            known.add(device_id)
+        c.executemany("UPDATE devices SET archived_at=?, last_error=NULL "
+                      "WHERE id=? AND archived_at IS NULL",
+                      ((now, key) for key in missing.difference(current)))
 
 
 def mark_polled(device_id: str, error: str | None):
     with connect() as c:
         c.execute(
-            "UPDATE devices SET last_polled_at=?, last_error=? WHERE id=?",
+            "UPDATE devices SET last_polled_at=?, last_error=? WHERE id=? AND archived_at IS NULL",
             (int(time.time()), error, device_id),
         )
 
 
-def insert_locations(device_id: str, locs: list[dict]) -> int:
+def insert_locations(device_id: str, locs: list[dict], *, live: bool = False) -> int:
     now = int(time.time())
     added = 0
     with connect() as c:
+        if live:
+            # A manual refresh can archive this tag while the location request is in flight.
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute("SELECT 1 FROM devices WHERE id=? AND archived_at IS NULL",
+                             (device_id,)).fetchone():
+                return 0
         for l in locs:
             cur = c.execute(
                 "INSERT OR IGNORE INTO locations(device_id, ts, lat, lon, altitude, accuracy, "
@@ -150,7 +191,7 @@ def insert_locations(device_id: str, locs: list[dict]) -> int:
     return added
 
 
-def get_devices():
+def get_devices(*, include_archived: bool = False):
     with connect() as c:
         rows = c.execute(
             """SELECT d.*, l.ts AS last_ts, l.lat AS last_lat, l.lon AS last_lon,
@@ -163,14 +204,24 @@ def get_devices():
                    ORDER BY ts DESC, id DESC LIMIT 1)
                LEFT JOIN locations seen ON seen.id = (
                    SELECT id FROM locations WHERE device_id=d.id ORDER BY ts DESC, id DESC LIMIT 1)
-               ORDER BY d.name"""
+               WHERE d.archived_at IS NULL OR ?
+               ORDER BY d.archived_at DESC, d.name""", (include_archived,)
         ).fetchall()
     return [dict(r) for r in rows]
 
 
-def rename_device(device_id: str, name: str, color: str | None):
+def device_groups():
+    # A single snapshot avoids showing the same tag in both groups during a refresh.
+    groups = {"devices": [], "archived": []}
+    for d in get_devices(include_archived=True):
+        groups["devices" if d["archived_at"] is None else "archived"].append(d)
+    return groups
+
+
+def rename_device(device_id: str, name: str, color: str | None) -> bool:
     with connect() as c:
-        c.execute("UPDATE devices SET name=?, color=COALESCE(?, color) WHERE id=?", (name, color, device_id))
+        return c.execute("UPDATE devices SET name=?, color=COALESCE(?, color) "
+                         "WHERE id=? AND archived_at IS NULL", (name, color, device_id)).rowcount > 0
 
 
 CSV_HEADER = ["tag_id", "tag", "time_local", "unix", "lat", "lon", "altitude", "accuracy_m", "own_report", "place"]
@@ -218,7 +269,7 @@ def import_csv(path) -> int:
             })
     added = 0
     for dev, locs in by_device.items():
-        upsert_device(dev, names[dev])
+        upsert_device(dev, names[dev], from_history=True)
         added += insert_locations(dev, locs)
     return added
 

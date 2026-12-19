@@ -40,9 +40,9 @@ window.makeTrackerMap = (choose, selectPoint) => {
     map.invalidateSize({pan:true,animate:false,debounceMoveend:true});
     if(fitOnSize) fit();
   }
-  function fit() {
+  function fit(resetEmpty=false) {
     fitOnSize=true;
-    if (!bounds.length) { if(!map.getCenter || !Number.isFinite(map.getZoom())) map.setView([36,138],5); return; }
+    if (!bounds.length) { if(resetEmpty || !Number.isFinite(map.getZoom())) map.setView([36,138],5); return; }
     const height=canvas.clientHeight, width=canvas.clientWidth;
     const top = Math.min(80, Math.floor(height * .34));
     map.fitBounds(bounds, {paddingTopLeft:[Math.min(48,width*.18),top],
@@ -81,7 +81,8 @@ window.makeTrackerMap = (choose, selectPoint) => {
       const ll=[d.last_lat,d.last_lon];bounds.push(ll);
       marker(d,ll,false);
     }
-    if(reset || !Number.isFinite(map.getZoom())) fit();
+    // Avoid leaving an archived device's location centered on an empty overview.
+    if(reset || !bounds.length || !Number.isFinite(map.getZoom())) fit(true);
   }
   function renderDots() {
     dots.clearLayers();

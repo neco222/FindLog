@@ -99,10 +99,10 @@ def save_vault_keys(vault_keys: str):
 
 
 def list_tags_json() -> str:
-    from server import db, finder
-    tags = finder.list_trackers()
-    for name, cid in tags:
-        db.upsert_device(cid, name)
+    from server import finder, poller
+    if not finder.auth_state()["signed_in"]:
+        raise RuntimeError("Google アカウントにログインしてください。")
+    tags = poller.sync_trackers()
     return json.dumps([{"name": n, "id": i} for n, i in tags])
 
 
@@ -273,17 +273,21 @@ def locate_now(device_id: str) -> int:
     """Fetches this one tag's current location right now and saves it. Returns new-point count.
     Raises a clear error if step 2 (encryption unlock) hasn't been done."""
     from server import db, finder
+    if not db.is_active(device_id):
+        raise RuntimeError("このタグは現在の一覧にありません。")
     st = finder.auth_state()
     if not st["signed_in"]:
         raise RuntimeError("ログインしていません。設定の手順 1 でログインしてください。")
     if not st["unlocked"]:
         raise RuntimeError("位置情報を表示するには、設定の手順 2 で暗号鍵のロックを解除してください。")
-    added = db.insert_locations(device_id, finder.locate(device_id))
+    added = db.insert_locations(device_id, finder.locate(device_id), live=True)
     return added
 
 
 def play_sound(device_id: str):
-    from server import finder
+    from server import db, finder
+    if not db.is_active(device_id):
+        raise RuntimeError("このタグは現在の一覧にありません。")
     if not finder.auth_state()["signed_in"]:
         raise RuntimeError("ログインしていません。")
     finder.play_sound(device_id, True)
@@ -399,7 +403,7 @@ def devices_json(interval_minutes: int, backup_enabled: bool, parked: bool = Fal
     from server import db
     s = _load_status()
     return json.dumps({
-        "devices": db.get_devices(),
+        **db.device_groups(),
         "guard": bool(parked),
         "poller": {"enabled": True, "running": bool(s.get("running")), "last_run": s.get("last_run"),
                    "last_error": s.get("last_error"), "interval_minutes": interval_minutes},

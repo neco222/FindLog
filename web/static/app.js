@@ -31,12 +31,14 @@
   }
   const shortStamp = t => day(t,true)+' '+time(t);
   const coords = p => p.lat.toFixed(5)+', '+p.lon.toFixed(5);
-  const selected = () => devices.find(d=>d.id===id);
+  // The archive selection is temporary and never replaces the saved active device.
+  const selected = () => archiveId===null ? devices.find(d=>d.id===id) : archived.find(d=>d.id===archiveId);
   const MAX_TIME=2**40;
   let devices=[],id=saved('device'),guard=false,page='list',mode='middle',snapshot,epoch=0,refreshId=0;
+  let archived=[],archiveId=null;
   let rows=[],total=0,shown=0,period='all',start=0,end=MAX_TIME,custom,route=[],timer,noteTimer;
   let showPoints=saved('dots')!=='0',auto=saved('auto')!=='0',focusId,showing=null;
-  const map=makeTrackerMap(key=>{if(id===key && page!=='list')map.fit();else choose(key);},focus);
+  const map=makeTrackerMap(key=>{if(page==='list')choose(key);else if(selected()?.id===key)map.fit();},focus);
   map.showPoints(showPoints);
   action('points').setAttribute('aria-pressed',String(showPoints));
   function notify(text) {
@@ -102,8 +104,10 @@
   if(wide.addListener)wide.addListener(()=>snap(mode));
 
   function go(next) {
+    if(page==='archive')$('archived').replaceChildren();
     stop();epoch++;page=next;layout.dataset.page=next;
-    ['list','detail','history'].forEach(v=>{$(v).hidden=v!==next;});
+    if(next!=='history')archiveId=null;
+    ['list','archive','detail','history'].forEach(v=>{$(v).hidden=v!==next;});
     for(const b of document.querySelectorAll('nav button')) {
       if(b.dataset.act===(next==='history'?'history':'list'))b.setAttribute('aria-current','page');
       else b.removeAttribute('aria-current');
@@ -116,16 +120,30 @@
     else if(reset)snap('middle');
     map.overview(devices,reset);
   }
+  function archive(){
+    go('archive');
+    map.overview([],true);
+    renderArchive();
+  }
+  function renderArchive(){
+    $('archiveCount').textContent=archived.length.toLocaleString()+' 件';
+    $('archived').innerHTML=archived.map((d,i)=>
+      '<button class="device" data-archived="'+i+'"><span class="art">'+deviceArt(d.name,d.id)+'</span>'+
+      '<span class="grow"><b>'+escape(d.name)+'</b><small>'+shortStamp(d.archived_at)+' にアーカイブ</small></span>'+
+      icon('next')+'</button>').join('')||empty('アーカイブは空です','');
+  }
   function empty(title,body,act,label) {
     return '<div class="empty"><div class="empty-icon">'+icon('pin')+'</div><strong>'+escape(title)+'</strong>'+
       escape(body)+(act?'<button class="text" data-act="'+act+'">'+label+'</button>':'')+'</div>';
   }
   function renderList(state){
+    action('archive').hidden=!archived.length;
     $('devices').innerHTML=devices.map((d,i)=>
       '<button class="device" data-device="'+i+'"><span class="art">'+deviceArt(d.name,d.id)+'</span>'+
       '<span class="grow"><b>'+escape(d.name)+'</b><small class="'+(latest(d)&&now()-latest(d)<3600?'fresh':'')+
       '">'+escape(d.last_place?d.last_place+' · ':'')+lastLabel(d)+'</small></span>'+icon('next')+'</button>').join('')||
-      empty('デバイスがありません',native?'設定でアカウントを連携し、タグの一覧を取得してください。':'タグの検出を待っています。',native?'settings':'sync',native?'設定を開く':'もう一度確認');
+      (archived.length?empty('デバイスがありません','保存済みの履歴はアーカイブから確認できます。'):
+      empty('デバイスがありません',native?'設定でアカウントを連携し、タグの一覧を取得してください。':'タグの検出を待っています。',native?'settings':'sync',native?'設定を開く':'もう一度確認'));
     const p=state.poller||{},b=state.backup||{};
     const summary=[p.running?'確認中…':p.last_error?'前回の確認に失敗しました':p.last_run?'最終確認 '+shortStamp(p.last_run):'',
       b.enabled?b.last_error?'同期エラー':b.last_run?'同期済み':'同期準備中':''].filter(Boolean);
@@ -154,26 +172,32 @@
     }
   }
   function header(d) {
+    if(page==='history'){
+      $('archiveBadge').hidden=archiveId===null;
+      $('switch').innerHTML=escape(d.name)+icon('down');
+      return;
+    }
     $('name').textContent=d.name;
     $('last').textContent=latest(d)?'最終検出　'+shortStamp(latest(d)):lastLabel(d);
-    $('switch').innerHTML=escape(d.name)+icon('down');
     action('guard').setAttribute('aria-pressed',String(guard));
     for (const k of ['share','directions'])action(k).disabled=d.last_lat==null||d.last_lon==null;
-    if(page==='detail')labelAddress(d);
+    labelAddress(d);
   }
   function choose(key){
     const d=devices.find(x=>x.id===key);
     if(!d)return;
     id=d.id;save('device',id); go('detail');header(d);load(true);
   }
-  function history(reset=true){
-    if(!selected()){
+  function history(archivedKey=null){
+    if(archivedKey===null && !devices.some(d=>d.id===id)){
       if(!devices.length){notify('表示できるデバイスがありません。');return;}
       if(devices.length>1){switchDevice();return;}
       id=devices[0].id;
     }
+    if(archiveId!==null && archivedKey===null)map.overview([],true);
+    archiveId=archivedKey;
     go('history');header(selected());
-    if(reset)period='all';
+    period='all';
     load(true);
   }
   function setPeriod(){
@@ -200,7 +224,8 @@
     shown=to;
     $('moreLogs').hidden=page!=='history'||shown>=total;
     $('moreLogs').textContent='さらに表示（'+shown.toLocaleString()+' / '+total.toLocaleString()+'）';
-    if(!total)target.innerHTML=empty('履歴はありません',page==='history'&&period!=='all'?'期間を変えてお試しください。':'新しい検出地点がここに表示されます。');
+    if(!total)target.innerHTML=empty('履歴はありません',page==='history'&&period!=='all'?'期間を変えてお試しください。':
+      archiveId!==null?'このデバイスに保存済みの記録はありません。':'新しい検出地点がここに表示されます。');
   }
   function updatePlayer(loading=false){
     $('scrub').max=Math.max(0,route.length-1);$('scrub').value=$('scrub').max;
@@ -210,8 +235,9 @@
     $('stats').textContent=loading?'経路を読み込み中…':total.toLocaleString()+' 件　·　'+(dist/1000).toLocaleString('ja-JP',{maximumFractionDigits:2})+' km';
   }
   async function load(reset) {
-    const ticket=++epoch,key=id,d=selected(),short=page==='detail',target=short?$('recent'):$('logs');
+    const ticket=++epoch,d=selected(),short=page==='detail',target=short?$('recent'):$('logs');
     if(!d)return list();
+    const key=d.id;
     stop();focusId=null;showing=null;
     if(!short)setPeriod();
     const wanted=short?4:reset?50:Math.max(50,shown);
@@ -297,6 +323,7 @@
       icon(glyph)+'<span>'+escape(label)+'</span>'+(on===true?icon('check'):on===null?icon('next'):'')+'</button>';
   }
   function switchDevice(){
+    if(!devices.length){notify('表示できるデバイスがありません。');return;}
     modal('デバイスを選択',devices.map((d,i)=>option('chooseLog',d.name,'devices',d.id===id,'data-choice="'+i+'"')).join(''));
   }
   function rangeForm() {
@@ -348,13 +375,19 @@
       const state=await data.devices();
       if(req!==refreshId)return;
       const old=selected(), next=JSON.stringify(state.devices), changed=snapshot!==next;
-      devices=state.devices; guard=!!state.guard;
+      devices=state.devices; archived=state.archived||[]; guard=!!state.guard;
       renderList(state);
       const d=selected();
+      if(changed && dialog.open && dialog.querySelector('[data-act=chooseLog]')){
+        if(devices.length)switchDevice();else close();
+      }
       if(page==='list'){
         if(force||changed)list(snapshot==null||force);
-      } else if(!d) list();
-      else{
+      } else if(page==='archive'){
+        renderArchive();
+      } else if(!d){
+        close();list();
+      } else{
         header(d);
         if(force || (!timer && !dialog.open && (old?.point_count!==d.point_count||latest(old)!==latest(d)||old.name!==d.name)))load(false);
       }
@@ -381,8 +414,9 @@
   }
   function back(){
     if(dialog.open)close();
+    else if(archiveId!==null)archive();
     else if(page==='history')choose(id);
-    else if(page==='detail')list();
+    else if(page==='detail'||page==='archive')list();
     else if(mode!=='middle')snap('middle');
     else return false;
     return true;
@@ -395,8 +429,8 @@
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
   });
   const handlers={
-    back,close,list:()=>list(), settings, history:()=>{if(page==='history')switchDevice();else history();},
-    switch:switchDevice,more,rename,share,play,
+    back,close,list:()=>list(),archive,settings,history:()=>{if(page==='history')switchDevice();else history();},
+    switch:()=>archiveId===null?switchDevice():archive(),more,rename,share,play,
     chooseLog:b=>{id=devices[+b.dataset.choice].id;save('device',id);history();},
     retry:()=>load(true),nextLogs:()=>{if(shown<rows.length)addRows(shown+50);else notify('続きを読み込んでいます…');},
     points:togglePoints,auto:()=>{auto=!auto;save('auto',auto?'1':'0');settings();},
@@ -415,25 +449,26 @@
       const d=selected();const url='https://www.google.com/maps/dir/?api=1&destination='+d.last_lat+','+d.last_lon;
       if(native)location.href=url;else window.open(url,'_blank','noopener,noreferrer');
     },
-    guard:()=>modal('ガードモード','<p>すべての登録済みデバイスが対象です。'+
+    guard:()=>modal('ガードモード','<p>アーカイブ中のデバイスは通知の対象外です。'+
         (guard?'解除すると移動を検出しても通知しません。':'移動を検出するとアラートでお知らせします。')+'</p>'+
         '<button class="full" data-act="setGuard">'+(guard?'ガードを解除':'ガードをオンにする')+'</button>'),
     setGuard:async()=>{const on=!guard;await data.park(on);guard=on;action('guard').setAttribute('aria-pressed',String(on));notify(on?'ガードをオンにしました。':'ガードを解除しました。');},
     export:()=>modal('履歴の書き出し','<p>選択期間の履歴を保存します。GPX には座標のある地点だけが含まれます。</p>'+
       option('saveFile','CSV を保存','export',null,'data-format="csv"')+option('saveFile','GPX を保存','export',null,'data-format="gpx"')),
     saveFile:b=>{
-      const fmt=b.dataset.format,until=end===MAX_TIME?now():end;
-      if(native)native.export(id,start,until,fmt);
-      else location.href='/api/history/'+encodeURIComponent(id)+'?start='+start+'&end='+until+'&format='+fmt;
+      const key=selected().id,fmt=b.dataset.format,until=end===MAX_TIME?now():end;
+      if(native)native.export(key,start,until,fmt);
+      else location.href='/api/history/'+encodeURIComponent(key)+'?start='+start+'&end='+until+'&format='+fmt;
     }
   };
   document.addEventListener('click',async e=>{
-    const b=e.target.closest('button');if(!b||b.disabled)return;
+    const b=e.target.closest('button');if(!b||b.disabled||b.closest('[hidden],dialog:not([open])'))return;
     try{
       if(b.dataset.act){
         if(dialog.contains(b))close();
         await handlers[b.dataset.act](b);
       }else if(b.dataset.device!=null)choose(devices[+b.dataset.device].id);
+      else if(b.dataset.archived!=null)history(archived[+b.dataset.archived].id);
       else if(b.dataset.log!=null)focus(rows[+b.dataset.log]);
       else if(b.dataset.h==='custom')rangeForm();
       else if(b.dataset.h){period=b.dataset.h;load(true);}

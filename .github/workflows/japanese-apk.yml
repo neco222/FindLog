@@ -53,6 +53,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check fastapi==0.115.12 httpx==0.28.1 itsdangerous==2.2.0
           python3 -B ja/free_tests.py .
           python3 -B ja/history_tests.py .
+          python3 -B ja/archive_tests.py .
           for file in web/static/*.js; do node --check "$file"; done
           javac -encoding UTF-8 -d "$RUNNER_TEMP" android/app/src/main/java/com/tagtracker/app/ReleaseChecks.java ja/update/ReleaseChecksTest.java
           java -cp "$RUNNER_TEMP" com.tagtracker.app.ReleaseChecksTest

@@ -31,10 +31,21 @@
       <div id="list" class="page">
         <header class="list-head">
           <h1><span data-icon="check"></span>マイデバイス</h1>
-          <button class="circle" data-act="sync" data-icon="refresh" aria-label="デバイスを更新"></button>
+          <div class="icons">
+            <button class="text" data-act="archive" aria-controls="archive" hidden><span data-icon="archive"></span>アーカイブ</button>
+            <button class="circle" data-act="sync" data-icon="refresh" aria-label="デバイスを更新"></button>
+          </div>
         </header>
         <div id="devices" aria-live="polite"><div class="waiting">デバイスを確認中…</div></div>
         <div class="sync-status" id="sync"></div>
+      </div>
+      <div id="archive" class="page" hidden>
+        <header class="list-head">
+          <h1><span data-icon="archive"></span>アーカイブ</h1>
+          <span id="archiveCount"></span>
+        </header>
+        <p>Find Hub の一覧から外れたデバイスの移動履歴を確認できます。</p>
+        <div id="archived" aria-live="polite"></div>
       </div>
       <div id="detail" class="page" hidden>
         <header class="device-head">
@@ -57,7 +68,10 @@
       </div>
       <div id="history" class="page" hidden>
         <header class="history-head">
-          <div class="grow"><h1>移動履歴</h1><button data-act="switch" id="switch" class="text"></button></div>
+          <div class="grow">
+            <h1>移動履歴<span id="archiveBadge" hidden>アーカイブ</span></h1>
+            <button data-act="switch" id="switch" class="text"></button>
+          </div>
           <button class="circle" data-act="export" data-icon="export" aria-label="履歴の書き出し"></button>
         </header>
         <div class="filters" id="ranges">

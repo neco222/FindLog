@@ -93,7 +93,7 @@ def _guard_get() -> bool:
 @app.get("/api/devices")
 def devices(user: str = Depends(require_user)):
     return {
-        "devices": db.get_devices(),
+        **db.device_groups(),
         "guard": _guard_get(),
         "poller": {**poller.status, "enabled": POLLING_ENABLED, "interval_minutes": POLL_MINUTES},
         "backup": backup.status,
@@ -118,7 +118,8 @@ class DeviceEdit(BaseModel):
 
 @app.put("/api/devices/{device_id}")
 def edit_device(device_id: str, body: DeviceEdit, user: str = Depends(require_user)):
-    db.rename_device(device_id, body.name.strip() or "Tag", body.color)
+    if not db.rename_device(device_id, body.name.strip() or "Tag", body.color):
+        raise HTTPException(409, "このタグは現在の一覧にありません。")
     return {"ok": True}
 
 
@@ -133,11 +134,13 @@ def poll_now(user: str = Depends(require_user)):
 @app.post("/api/locate/{device_id}")
 def locate_now(device_id: str, user: str = Depends(require_user)):
     from . import finder
+    if not db.is_active(device_id):
+        raise HTTPException(409, "このタグは現在の一覧にありません。")
     st = finder.auth_state()
     if not st["signed_in"] or not st["unlocked"]:
         raise HTTPException(400, "Google アカウントの接続が完了していません。ログインと暗号鍵のロック解除が必要です。")
     try:
-        added = db.insert_locations(device_id, finder.locate(device_id))
+        added = db.insert_locations(device_id, finder.locate(device_id), live=True)
     except Exception as e:
         raise HTTPException(502, f'位置情報を取得できませんでした。詳細\u3000{e}')
     return {"ok": True, "added": added}
@@ -146,6 +149,8 @@ def locate_now(device_id: str, user: str = Depends(require_user)):
 @app.post("/api/sound/{device_id}")
 def sound(device_id: str, user: str = Depends(require_user)):
     from . import finder
+    if not db.is_active(device_id):
+        raise HTTPException(409, "このタグは現在の一覧にありません。")
     if not finder.auth_state()["signed_in"]:
         raise HTTPException(400, "このサーバーは Google に未接続のため、タグを鳴らせません。タグを鳴らしたり位置を確認したりするには、ドライブのバックアップとは別に位置情報用のログインが必要です。")
     try:

@@ -70,9 +70,13 @@ h2 {font-size:16px; line-height:1.45}
 header,.section-title,.dialog-head,.player,.device,.log,.sync-status,.text,.option {display:flex; align-items:center}
 header,.section-title,.dialog-head {justify-content:space-between; gap:10px}
 header {min-height:54px; padding-bottom:4px; margin-bottom:8px}
-.list-head h1 {display:flex;align-items:center;gap:9px; background:var(--select); color:var(--active); font-size:14px; font-weight:500; padding:9px 15px; border-radius:12px; letter-spacing:.015em}
+.list-head h1 {display:flex;align-items:center;gap:9px; background:var(--select); color:var(--active); font-size:14px; font-weight:500; padding:9px 12px; border-radius:12px; letter-spacing:.015em}
 .list-head .ico {width:19px;height:19px}
 .list-head .circle .ico {width:23px;height:23px}
+.list-head .text {gap:5px;white-space:nowrap}
+#archive p,#archiveCount {color:var(--muted);font-size:13px}
+#archive p {margin-bottom:8px}
+#archiveBadge {display:inline-block;vertical-align:middle;margin-left:10px;padding:4px 9px;border-radius:10px;background:var(--select);color:var(--active);font-size:12px;letter-spacing:normal;font-weight:500}
 .device {width:calc(100% + 16px);margin:0 -8px; padding:13px 8px;gap:16px;text-align:left;min-height:78px; border-radius:18px}
 .art {width:50px; height:50px;flex:none;display:grid;place-items:center}
 .art svg {width:100%;height:100%;display:block}
@@ -154,6 +158,7 @@ dialog::backdrop {background:#10192758}
 @media (hover:hover) {button:hover {background-color:var(--soft)} .float:hover {background:var(--panel)}}
 @media (max-width:365px) {
   :root {--gap:16px}
+  [data-act=archive] span {display:none}
   .filters {gap:5px}.filters button {font-size:12px;padding:8px 10px}
   .device {gap:12px}.art {width:43px;height:43px}
   #actions button {font-size:11.5px}
